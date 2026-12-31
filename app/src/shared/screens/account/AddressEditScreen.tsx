@@ -287,9 +287,9 @@ export function AddressEditScreen() {
           <View style={styles.locateCard}>
             <View style={styles.locateIcon}>
               {locating ? (
-                <ActivityIndicator size="small" color={colors.blueDark} />
+                <ActivityIndicator size="small" color={'#07C160'} />
               ) : (
-                <Ionicons name="locate-outline" size={19} color={colors.blueDark} />
+                <Ionicons name="locate-outline" size={19} color={'#07C160'} />
               )}
             </View>
             <View style={{ flex: 1 }}>
@@ -364,7 +364,7 @@ export function AddressEditScreen() {
               <Ionicons
                 name={isDefault ? 'checkmark-circle' : 'ellipse-outline'}
                 size={20}
-                color={isDefault ? colors.blueDark : colors.faint}
+                color={isDefault ? '#07C160' : colors.faint}
               />
               <Text style={styles.defaultText}>设为默认收货地址</Text>
             </View>
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: '#eef4ff',
+    backgroundColor: '#E8F8EF',
     borderRadius: radius.lg,
     padding: 14,
     marginBottom: 14,
@@ -398,12 +398,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  locateTitle: { fontSize: 13, fontWeight: '700', color: colors.blueDeep },
+  locateTitle: { fontSize: 13, fontWeight: '700', color: '#07C160' },
   locateDesc: { fontSize: 10.5, color: '#64748b', marginTop: 3 },
   formCard: { backgroundColor: colors.white, borderRadius: radius.lg, padding: 16 },
   label: { fontSize: 12, fontWeight: '700', color: colors.muted, marginTop: 14, marginBottom: 7 },
   input: {
-    backgroundColor: '#f7faff',
+    backgroundColor: '#F7F7F7',
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.line,

@@ -423,46 +423,25 @@ export function TopBar({
   const insets = useSafeAreaInsets();
   const { t } = useTheme();
   return (
-    <View
-      style={[
-        styles.topBar,
-        {
-          paddingTop: insets.top + 8,
-          backgroundColor: t.mode === 'soft' ? t.bg : t.card,
-          borderBottomColor: t.mode === 'soft' ? 'transparent' : t.line,
-        },
-      ]}
-    >
+    <View style={[styles.topBar, { paddingTop: insets.top, backgroundColor: '#F7F7F7' }]}>
       {onBack ? (
-        <Press onPress={onBack} hitSlop={10}>
-          <View
-            style={[
-              styles.topBarBtn,
-              {
-                backgroundColor: t.mode === 'soft' ? t.card : 'transparent',
-                borderWidth: t.mode === 'soft' ? 0 : 1,
-                borderColor: t.line,
-              },
-              t.mode === 'soft' ? t.cardShadow : null,
-            ]}
-          >
-            <Ionicons name="chevron-back" size={20} color={t.text} />
-          </View>
+        <Press onPress={onBack} hitSlop={10} style={styles.topBarBack}>
+          <Ionicons name="chevron-back" size={25} color="#111111" />
         </Press>
       ) : (
-        <View style={{ width: 40 }} />
+        <View style={{ width: 34 }} />
       )}
       <View style={{ flex: 1, alignItems: 'center' }}>
-        <Text style={[styles.topBarTitle, { color: t.text }]} numberOfLines={1}>
+        <Text style={styles.topBarTitle} numberOfLines={1}>
           {title}
         </Text>
         {subtitle ? (
-          <Text style={[styles.topBarSubtitle, { color: t.faint }]} numberOfLines={1}>
+          <Text style={styles.topBarSubtitle} numberOfLines={1}>
             {subtitle}
           </Text>
         ) : null}
       </View>
-      <View style={{ minWidth: 40, alignItems: 'flex-end' }}>{right}</View>
+      <View style={{ minWidth: 34, alignItems: 'flex-end', paddingRight: 2 }}>{right}</View>
     </View>
   );
 }
@@ -758,24 +737,16 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingBottom: 10,
-    backgroundColor: 'rgba(255,255,255,0.86)',
+    paddingHorizontal: 8,
+    minHeight: 58,
+    paddingBottom: 8,
+    backgroundColor: '#F7F7F7',
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(226,232,240,0.8)',
+    borderBottomColor: '#E5E5E5',
   },
-  topBarBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255,255,255,0.9)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
-  topBarTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
-  topBarSubtitle: { fontSize: 11.5, color: colors.faint, marginTop: 2 },
+  topBarBack: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  topBarTitle: { fontSize: 17, fontWeight: '600', color: '#111111' },
+  topBarSubtitle: { fontSize: 11, color: '#999999', marginTop: 3 },
 
   empty: { alignItems: 'center', paddingVertical: 56, paddingHorizontal: 32 },
   emptyIcon: { marginBottom: 12 },

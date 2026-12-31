@@ -147,7 +147,7 @@ export function ServiceSessionsScreen() {
                         soft ? t.cardShadow : null,
                       ]}
                     >
-                      <View style={[styles.sessionIcon, { backgroundColor: soft ? t.sunken : '#eef4ff' }]}>
+                      <View style={[styles.sessionIcon, { backgroundColor: soft ? t.sunken : '#E8F8EF' }]}>
                         <Ionicons
                           name={item.order_id > 0 ? 'receipt-outline' : 'chatbubble-ellipses-outline'}
                           size={18}

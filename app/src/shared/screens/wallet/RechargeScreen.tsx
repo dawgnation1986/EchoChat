@@ -306,7 +306,7 @@ export function RechargeScreen() {
           <>
             <FadeIn>
               <LinearGradient
-                colors={['#1d4ed8', '#2563eb', '#60a5fa']}
+                colors={['#07C160', '#22C55E', '#86EFAC']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.hero}

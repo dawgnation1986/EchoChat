@@ -106,7 +106,7 @@ function captcha_check(string $key, string $code): bool
 function captcha_require(): void
 {
     if (!captcha_check((string)input('captcha_key'), (string)input('captcha_code'))) {
-        json_fail('图形验证码错误或已过期');
+        json_fail('图形验证码错误，请点击验证码刷新后重新输入');
     }
 }
 
@@ -291,8 +291,11 @@ function api_login(): void
     $stmt = db()->prepare('SELECT * FROM users WHERE username = ? OR email = ? LIMIT 1');
     $stmt->execute([$account, $account]);
     $user = $stmt->fetch();
-    if (!$user || !password_verify($password, $user['password'])) {
-        json_fail('账号或密码不正确');
+    if (!$user) {
+        json_fail('账号不存在，请检查账号或先注册');
+    }
+    if (!password_verify($password, $user['password'])) {
+        json_fail('密码错误，请重新输入');
     }
     if ((int)$user['status'] !== 1) {
         json_fail('该账号已被封禁', 403, 403);
