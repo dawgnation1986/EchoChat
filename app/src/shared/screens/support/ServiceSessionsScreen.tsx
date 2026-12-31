@@ -106,7 +106,7 @@ export function ServiceSessionsScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={styles.generalTitleRow}>
                     <Text style={[styles.generalTitle, { color: t.text }]}>
-                      {service?.nickname || service?.username || 'Echox 客服'}
+                      {service?.nickname || service?.username || 'EchoChat 客服'}
                     </Text>
                     <View style={[styles.onlineDot, { backgroundColor: online ? '#12b76a' : t.faint }]} />
                     <Text style={[styles.onlineText, { color: online ? '#047857' : t.faint }]}>

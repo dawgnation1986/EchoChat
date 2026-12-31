@@ -19,8 +19,8 @@ const tabs: { key: Doc; label: string }[] = [
 ];
 
 const aboutLines = [
-  'Echox 源码社区是一个面向开发者的源码分享与交流社区，提供源码发布、收藏、打赏、讨论与下载服务。',
-  '我们希望每一份作品都能被认真对待：发布者可以设定回生点价格，购买后才能下载完整源码；免费作品所有人可直接下载。',
+  'EchoChat 是一款简洁流畅的即时通讯应用，提供私聊、群聊、语音视频通话、红包与礼物等功能。',
+  '我们希望每一次沟通都安全顺畅：聊天消息实时送达，重要账号与支付操作均有多重保护。',
   '社区鼓励原创与分享，禁止发布侵权、破解、外挂、恶意程序等违规内容，发现后可随时反馈，我们会在核实后处理。',
 ];
 
@@ -43,7 +43,7 @@ const termsSections: { title: string; body: string[] }[] = [
     title: '三、回生点与购买',
     body: [
       '回生点是站内虚拟积分，可通过签到、打赏、活动等方式获得，仅用于站内消费，不可提现、不可转让。',
-      '付费源码购买成功后即完成交付，除源码本身无法下载等平台原因外不支持退款；购买记录可在「我的 - 我的购买」查看。',
+      '礼物与充值购买成功后即完成交付，除平台原因外不支持退款；相关记录可在「我的 - 钱包」中查看。',
     ],
   },
   {
@@ -60,7 +60,7 @@ const privacySections: { title: string; body: string[] }[] = [
     title: '一、我们收集的信息',
     body: [
       '注册与登录：账号、昵称、密码（加密存储）、头像。',
-      '使用过程：你发布的源码、评论、收藏、点赞、打赏、购买记录，以及设备型号、系统版本、应用版本等基础信息，用于排查问题与改进体验。',
+      '使用过程：你发送的消息、联系人、群聊、礼物与充值记录，以及设备型号、系统版本、应用版本等基础信息，用于保障服务与改进体验。',
     ],
   },
   {
@@ -131,7 +131,7 @@ export function LegalScreen({ route, navigation }: NativeStackScreenProps<RootSt
             <View style={[styles.logo, { backgroundColor: t.accentSoft, borderRadius: 20 }]}>
               <Ionicons name="cube-outline" size={26} color={t.accent} />
             </View>
-            <Text style={[styles.appName, { color: t.text }]}>Echox 源码社区</Text>
+            <Text style={[styles.appName, { color: t.text }]}>EchoChat</Text>
             <Text style={[styles.version, { color: t.faint }]}>版本 {currentVersionName()}</Text>
             {aboutLines.map((line) => (
               <Text key={line} style={[styles.body, { color: t.muted }]}>
@@ -160,7 +160,7 @@ export function LegalScreen({ route, navigation }: NativeStackScreenProps<RootSt
         ))}
 
         <Text style={[styles.footer, { color: t.faint }]}>
-          本协议自你开始使用 Echox 起生效。若有疑问，可通过「意见反馈」联系我们。
+          本协议自你开始使用 EchoChat 起生效。若有疑问，可通过「意见反馈」联系我们。
         </Text>
       </ScrollView>
     </View>

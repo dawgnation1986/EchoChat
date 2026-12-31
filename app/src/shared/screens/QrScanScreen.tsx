@@ -61,20 +61,8 @@ export function QrScanScreen() {
         case 'user':
           if (target.id) navigation.replace('UserProfile', { id: target.id });
           return;
-        case 'topic':
-          if (target.id) navigation.replace('ForumTopic', { id: target.id });
-          return;
-        case 'node':
-          if (target.id) navigation.replace('ForumNode', { id: target.id });
-          return;
         case 'group':
           if (target.id) navigation.replace('GroupJoin', { id: target.id, code: target.code });
-          return;
-        case 'source':
-          if (target.id) navigation.replace('SourceDetail', { id: target.id });
-          return;
-        case 'activity':
-          if (target.id) navigation.replace('ActivityDetail', { id: target.id });
           return;
         default:
           setResult({ target });
@@ -154,7 +142,7 @@ export function QrScanScreen() {
   return (
     <View style={[styles.root, { backgroundColor: '#0b0f17' }]}>
       <Backdrop />
-      <TopBar title="扫一扫" subtitle="身份码 · 帖子 · 群聊 · 源码都能扫" onBack={() => navigation.goBack()} />
+      <TopBar title="扫一扫" subtitle="身份码 · 群聊二维码都能扫" onBack={() => navigation.goBack()} />
 
       {result ? (
         <View style={[styles.resultWrap, { paddingBottom: insets.bottom + 24 }]}>

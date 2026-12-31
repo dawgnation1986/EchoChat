@@ -272,7 +272,7 @@ async function installApk(fileUri: string): Promise<void> {
 /** 更新包直接下到公共目录 Download/EchoxDownload/Update（私有目录只放敏感数据，不再先下私有再复制） */
 function updateFileUri(versionCode: number, versionName: string): string {
   const safeVer = String(versionName || '').replace(/[^0-9A-Za-z._-]/g, '');
-  const name = safeVer ? `Echox-${safeVer}.apk` : `echox-update-${versionCode}.apk`;
+  const name = safeVer ? `EchoChat-${safeVer}.apk` : `echox-update-${versionCode}.apk`;
   return `file://${PUBLIC_ROOT_PATH}/${UPDATE_DIR}/${name}`;
 }
 

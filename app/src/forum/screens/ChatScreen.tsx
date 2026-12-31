@@ -149,7 +149,7 @@ export function ChatScreen() {
     <View style={styles.root}>
       <Backdrop />
       <TopBar
-        title="社区群聊"
+        title="公共聊天室"
         subtitle={subtitle}
         onBack={() => navigation.goBack()}
         right={

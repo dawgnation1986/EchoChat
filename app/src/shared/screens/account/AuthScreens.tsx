@@ -66,8 +66,8 @@ export function LoginScreen() {
             <View style={styles.logo}>
               <Image source={require('../../../../assets/logo-mark.png')} style={styles.logoImage} contentFit="contain" />
             </View>
-            <Text style={styles.title}>欢迎回到 Echox</Text>
-            <Text style={styles.subtitle}>发现好源码，也把你的作品分享出去</Text>
+            <Text style={styles.title}>欢迎回到 EchoChat</Text>
+            <Text style={styles.subtitle}>随时随地，和好友保持联系</Text>
           </FadeIn>
 
           <FadeIn delay={70}>
@@ -194,7 +194,7 @@ export function RegisterScreen() {
             <View style={styles.logo}>
               <Image source={require('../../../../assets/logo-mark.png')} style={styles.logoImage} contentFit="contain" />
             </View>
-            <Text style={styles.regTitle}>加入 Echox 源码社区</Text>
+            <Text style={styles.regTitle}>加入 EchoChat</Text>
             <Text style={styles.subtitle}>注册即送 100 回生点，用于打赏与商城兑换</Text>
           </FadeIn>
 

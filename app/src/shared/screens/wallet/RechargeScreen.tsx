@@ -269,7 +269,7 @@ export function RechargeScreen() {
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <TopBar
         title="充值回生点"
-        subtitle="回生点可用于兑换商品、打赏与购买源码"
+        subtitle="回生点可用于兑换商品、打赏与发红包"
         onBack={() => navigation.goBack()}
         right={
           <Press onPress={() => navigation.navigate('Coin')} hitSlop={8}>

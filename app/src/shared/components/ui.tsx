@@ -204,7 +204,7 @@ export function Avatar({
         />
       ) : (
         <Text style={{ color: t.accent, fontWeight: '700', fontSize: size * 0.4 }}>
-          {initialOf(name || 'Echox')}
+          {initialOf(name || 'EchoChat')}
         </Text>
       )}
     </View>

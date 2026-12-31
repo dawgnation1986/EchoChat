@@ -20,7 +20,7 @@ type Tab = 'following' | 'fans' | 'friends';
 
 const TABS: { key: Tab; label: string; empty: string; desc: string }[] = [
   { key: 'following', label: '关注', empty: '还没有关注任何人', desc: '关注喜欢的开发者，动态不再错过' },
-  { key: 'fans', label: '粉丝', empty: '还没有粉丝', desc: '发布优质源码会吸引更多人关注' },
+  { key: 'fans', label: '粉丝', empty: '还没有粉丝', desc: '多和好友互动会吸引更多人关注' },
   { key: 'friends', label: '我的朋友', empty: '还没有互关的朋友', desc: '互相关注后，对方会出现在这里' },
 ];
 

@@ -138,7 +138,7 @@ function parseNativeJson(raw: any): any {
 
 export async function nativePluginDevicePubKey(): Promise<PluginCryptoResult> {
   if (!hasPluginCrypto || !nativeModule?.pluginDevicePubKey) {
-    return { ok: false, error: '当前安装包不支持加密模块，请安装新版 Echox APP' };
+    return { ok: false, error: '当前安装包不支持加密模块，请安装新版 EchoChat' };
   }
   try {
     return parseNativeJson(await nativeModule.pluginDevicePubKey());
@@ -149,7 +149,7 @@ export async function nativePluginDevicePubKey(): Promise<PluginCryptoResult> {
 
 export async function nativePluginUnwrapKey(wrapped: string): Promise<PluginCryptoResult> {
   if (!hasPluginCrypto || !nativeModule?.pluginUnwrapKey) {
-    return { ok: false, error: '当前安装包不支持加密模块，请安装新版 Echox APP' };
+    return { ok: false, error: '当前安装包不支持加密模块，请安装新版 EchoChat' };
   }
   try {
     return parseNativeJson(await nativeModule.pluginUnwrapKey(String(wrapped || '')));
@@ -160,7 +160,7 @@ export async function nativePluginUnwrapKey(wrapped: string): Promise<PluginCryp
 
 export async function nativeDecryptPluginHtmlWithKey(html: string, keyHex: string): Promise<PluginCryptoResult> {
   if (!hasPluginCrypto || !nativeModule?.decryptPluginHtmlWithKey) {
-    return { ok: false, error: '当前安装包不支持加密模块，请安装新版 Echox APP' };
+    return { ok: false, error: '当前安装包不支持加密模块，请安装新版 EchoChat' };
   }
   try {
     return parseNativeJson(await nativeModule.decryptPluginHtmlWithKey(String(html || ''), String(keyHex || '')));
@@ -210,7 +210,7 @@ export type NativeStorageReport = {
 /** 存储空间统计（Android 原生遍历目录；Web / 旧包返回 ok:false） */
 export async function nativeStorageReport(): Promise<NativeStorageReport> {
   if (Platform.OS !== 'android' || !nativeModule || typeof nativeModule.storageReport !== 'function') {
-    return { ok: false, error: '当前安装包不支持存储空间统计，请安装新版 Echox APP' };
+    return { ok: false, error: '当前安装包不支持存储空间统计，请安装新版 EchoChat' };
   }
   try {
     const data = parseNativeJson(await nativeModule.storageReport());
@@ -223,7 +223,7 @@ export async function nativeStorageReport(): Promise<NativeStorageReport> {
 /** 删除应用私有文档目录（filesDir）下的一项（文件或目录）；数据库 / 偏好设置受保护，原生层也会拒绝 */
 export async function nativeDeleteAppDataItem(name: string): Promise<{ ok: boolean; freed?: number; removed?: boolean; error?: string }> {
   if (Platform.OS !== 'android' || !nativeModule || typeof nativeModule.deleteAppDataItem !== 'function') {
-    return { ok: false, error: '当前安装包不支持该操作，请安装新版 Echox APP' };
+    return { ok: false, error: '当前安装包不支持该操作，请安装新版 EchoChat' };
   }
   try {
     const data = parseNativeJson(await nativeModule.deleteAppDataItem(String(name || '')));
@@ -236,7 +236,7 @@ export async function nativeDeleteAppDataItem(name: string): Promise<{ ok: boole
 /** 调起系统安装器安装本地 APK（公共目录 EchoxDownload 或私有目录内的文件；原生自带 FileProvider 授权读权限） */
 export function nativeInstallApk(filePath: string): { ok: boolean; error?: string } {
   if (Platform.OS !== 'android' || !nativeModule || typeof nativeModule.installApkFromPath !== 'function') {
-    return { ok: false, error: '当前安装包不支持从下载目录安装，请安装新版 Echox APP' };
+    return { ok: false, error: '当前安装包不支持从下载目录安装，请安装新版 EchoChat' };
   }
   try {
     const data = parseNativeJson(nativeModule.installApkFromPath(String(filePath || '')));
@@ -249,7 +249,7 @@ export function nativeInstallApk(filePath: string): { ok: boolean; error?: strin
 /** 清理可安全删除的缓存（应用缓存 + WebView 缓存；保留登录态、设置与插件本地记录） */
 export async function nativeClearStorageCache(): Promise<{ ok: boolean; freed?: number; error?: string }> {
   if (Platform.OS !== 'android' || !nativeModule || typeof nativeModule.clearStorageCache !== 'function') {
-    return { ok: false, error: '当前安装包不支持清理缓存，请安装新版 Echox APP' };
+    return { ok: false, error: '当前安装包不支持清理缓存，请安装新版 EchoChat' };
   }
   try {
     const data = parseNativeJson(await nativeModule.clearStorageCache());
@@ -342,7 +342,7 @@ export async function nativeGetLocation(timeoutMs = 12000): Promise<NativeLocati
 export const nativeSsh = {
   available: !!nativeModule,
   async connect(params: NativeSshConnectParams): Promise<{ ok: boolean; server?: string }> {
-    if (!nativeModule) throw new Error('SSH 模块不可用，请安装新版 Echox APK');
+    if (!nativeModule) throw new Error('SSH 模块不可用，请安装新版 EchoChat APK');
     return nativeModule.sshConnect(
       params.host,
       params.port || 22,
@@ -384,7 +384,7 @@ export const nativeSsh = {
 export const localTerminal = {
   available: !!nativeModule,
   async open(cwd = ''): Promise<void> {
-    if (!nativeModule) throw new Error('本地终端模块不可用，请安装新版 Echox APK');
+    if (!nativeModule) throw new Error('本地终端模块不可用，请安装新版 EchoChat APK');
     await nativeModule.localShellOpen(cwd);
   },
   async write(data: string): Promise<void> {
@@ -435,7 +435,7 @@ export function isTermuxPermissionGranted(): boolean {
 
 /** 运行时申请 Termux RUN_COMMAND 权限，返回最终是否授予（最多等 60 秒） */
 export async function requestTermuxPermission(): Promise<boolean> {
-  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 Echox APK');
+  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 EchoChat APK');
   return nativeModule.requestTermuxPermission();
 }
 
@@ -444,7 +444,7 @@ export async function runTermuxCommand(
   command: string,
   timeoutMs = 30000,
 ): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 Echox APK');
+  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 EchoChat APK');
   return nativeModule.runTermuxCommand(command, timeoutMs);
 }
 
@@ -454,7 +454,7 @@ export async function runBuiltinCommand(
   cwd = '',
   timeoutMs = 30000,
 ): Promise<{ stdout: string; exitCode: number; timedOut?: boolean }> {
-  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 Echox APK');
+  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 EchoChat APK');
   return nativeModule.runBuiltinCommand(command, cwd, timeoutMs);
 }
 
@@ -473,7 +473,7 @@ export function hasPublicStorageAccess(): boolean {
 
 /** 打开系统授权页（所有文件访问 / 存储权限），授权完回到 APP 后重新检查 */
 export async function requestPublicStorageAccess(): Promise<boolean> {
-  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 Echox APK');
+  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 EchoChat APK');
   return nativeModule.requestPublicStorageAccess();
 }
 
@@ -485,7 +485,7 @@ export async function writePublicText(relPath: string, content: string): Promise
 }
 
 export async function ensurePublicDirs(): Promise<{ ok: boolean; root: string; readable: boolean; writable: boolean }> {
-  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 Echox APK');
+  if (!nativeModule) throw new Error('原生模块不可用，请安装新版 EchoChat APK');
   return nativeModule.ensurePublicDirs();
 }
 

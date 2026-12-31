@@ -111,13 +111,6 @@ export function NoticeDetailScreen() {
       }
       return;
     }
-    if (item.order_id > 0) {
-      navigation.navigate('OrderDetail', { id: item.order_id });
-    } else if (item.source_id > 0) {
-      navigation.navigate('SourceDetail', { id: item.source_id });
-    } else if (item.type === 'order') {
-      navigation.navigate('Orders');
-    }
   };
 
   const conf = item ? noticeMeta[item.type] || noticeMeta.system : noticeMeta.system;

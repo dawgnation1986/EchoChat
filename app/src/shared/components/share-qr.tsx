@@ -18,7 +18,7 @@ export function ShareQrModal({
   sub,
   avatar,
   avatarText,
-  tip = '扫一扫上面的二维码，在 Echox APP 里打开',
+  tip = '扫一扫上面的二维码，在 EchoChat 里打开',
   footer,
 }: {
   visible: boolean;
@@ -42,7 +42,7 @@ export function ShareQrModal({
               <Avatar uri={avatar || undefined} name={avatarText || name} size={44} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.name} numberOfLines={1}>
-                  {name || 'Echox'}
+                  {name || 'EchoChat'}
                 </Text>
                 {sub ? (
                   <Text style={styles.sub} numberOfLines={2}>

@@ -31,7 +31,7 @@ const STARS: [number, number, number][] = [
   [48, 88, 0.25],
 ];
 
-/** 私信里的礼物气泡：深蓝卡片「送你一份心意 / 社区礼物」 */
+/** 私信里的礼物气泡：深蓝卡片「送你一份心意 / 礼物」 */
 export function GiftBubble({
   gift,
   onPress,
@@ -59,7 +59,7 @@ export function GiftBubble({
         <View style={styles.body}>
           <Text style={styles.title}>送你一份心意</Text>
           <View style={styles.foot}>
-            <Text style={styles.label}>社区礼物</Text>
+            <Text style={styles.label}>礼物</Text>
             <Text style={styles.status}>{giftStatusText(gift)}</Text>
           </View>
         </View>

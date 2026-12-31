@@ -7,9 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Api, ApiError, apiBase, getToken, isDebugMode, setApiBase } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { useBalancePrivacy } from '../../lib/balance-privacy';
-import { useDownloadMode } from '../../lib/storage';
-import { useForumSkin } from '../../lib/forum-skin';
 import { RootStackParamList } from '../../navigation';
 import { colors } from '../../theme/theme';
 import { useTheme } from '../../theme/theme-mode';
@@ -56,16 +53,14 @@ function Row({ icon, label, sub, value, onPress, last }: RowProps) {
   );
 }
 
+/** 设置（EchoChat）：账号与安全 / 界面风格 / 存储与更新 / 网络 / 关于 */
 export function SettingsScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { user, logout, banned } = useAuth();
   const { mode, t, setMode } = useTheme();
-  const [forumSkin, changeForumSkin] = useForumSkin();
   const soft = t.mode === 'soft';
-  const { hideByDefault } = useBalancePrivacy();
-  const downloadMode = useDownloadMode();
   const cardChrome = {
     backgroundColor: t.card,
     borderRadius: t.radius.card,
@@ -83,6 +78,10 @@ export function SettingsScreen() {
   const [devTaps, setDevTaps] = useState(0);
   const [devUnlocked, setDevUnlocked] = useState(isDebugMode());
 
+  useEffect(() => {
+    setBase(apiBase());
+  }, []);
+
   const tapVersion = () => {
     if (devUnlocked) {
       navigation.navigate('Debug');
@@ -97,10 +96,6 @@ export function SettingsScreen() {
       toast.show(`再点 ${7 - next} 次解锁开发者选项`);
     }
   };
-
-  useEffect(() => {
-    setBase(apiBase());
-  }, []);
 
   const testConnection = async () => {
     setTesting(true);
@@ -163,7 +158,7 @@ export function SettingsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <FadeIn delay={30}>
-          <View style={[styles.card, styles.listCard, cardChrome, soft ? t.cardShadow : null]}>
+          <View style={[styles.card, cardChrome, soft ? t.cardShadow : null]}>
             <View style={styles.sectionHead}>
               <Text style={[styles.sectionTitle, { color: t.muted }]}>账号与安全</Text>
               {user ? <Text style={[styles.sectionHint, { color: t.faint }]}>@{user.username}</Text> : null}
@@ -173,7 +168,7 @@ export function SettingsScreen() {
                 {banned ? (
                   <View style={styles.banBar}>
                     <Ionicons name="ban-outline" size={15} color="#b91c1c" />
-                    <Text style={styles.banText}>账号已被封禁，暂时无法发布、评论与交易</Text>
+                    <Text style={styles.banText}>账号已被封禁，暂时无法聊天与交易</Text>
                   </View>
                 ) : null}
                 <Row
@@ -205,7 +200,7 @@ export function SettingsScreen() {
               </>
             ) : (
               <View>
-                <Text style={[styles.emptyText, { color: t.muted }]}>登录后可同步发布、收藏与回生点数据</Text>
+                <Text style={[styles.emptyText, { color: t.muted }]}>登录后可同步消息、联系人与钱包数据</Text>
                 <Btn label="去登录" onPress={() => navigation.navigate('Login')} style={{ marginTop: 4 }} />
               </View>
             )}
@@ -260,104 +255,21 @@ export function SettingsScreen() {
                 );
               })}
             </View>
-
-            <View style={[styles.sectionHead, styles.skinHead]}>
-              <Text style={[styles.sectionTitle, { color: t.muted }]}>论坛风格</Text>
-              <Text style={[styles.sectionHint, { color: t.faint }]}>默认跟随源码社区，可切 Pro</Text>
-            </View>
-            <View style={styles.themeRow}>
-              {([
-                { key: 'source' as const, label: '原版', desc: '同源码社区底栏与配色' },
-                { key: 'pro' as const, label: 'Pro', desc: '悬浮胶囊底栏、大圆角' },
-              ]).map((option) => {
-                const active = forumSkin === option.key;
-                return (
-                  <Press key={option.key} onPress={() => changeForumSkin(option.key)} style={{ flex: 1 }}>
-                    <View
-                      style={[
-                        styles.themeTile,
-                        {
-                          backgroundColor: t.bg,
-                          borderRadius: t.radius.control,
-                          borderWidth: active ? 1.5 : StyleSheet.hairlineWidth,
-                          borderColor: active ? t.accent : t.line,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.skinPreview, { backgroundColor: t.sunken }]}>
-                        {option.key === 'source' ? (
-                          <>
-                            <View style={[styles.skinBar, { backgroundColor: t.card, borderColor: t.line }]}>
-                              <View style={[styles.skinDot, { backgroundColor: t.faint }]} />
-                              <View style={[styles.skinDot, { backgroundColor: t.faint }]} />
-                              <View style={styles.skinSlot} />
-                              <View style={[styles.skinDot, { backgroundColor: t.faint }]} />
-                              <View style={[styles.skinDot, { backgroundColor: t.faint }]} />
-                            </View>
-                            <View style={[styles.skinPublish, { backgroundColor: t.accent, borderColor: t.card }]} />
-                          </>
-                        ) : (
-                          <>
-                            <View style={[styles.skinPill, { backgroundColor: t.card, borderColor: t.line }]}>
-                              <View style={[styles.skinDot, { backgroundColor: t.accent }]} />
-                              <View style={[styles.skinDot, { backgroundColor: t.faint }]} />
-                              <View style={[styles.skinDot, { backgroundColor: t.faint }]} />
-                              <View style={[styles.skinDot, { backgroundColor: t.faint }]} />
-                            </View>
-                            <View style={[styles.skinSearch, { backgroundColor: t.card, borderColor: t.line }]} />
-                          </>
-                        )}
-                      </View>
-                      <View style={styles.themeFoot}>
-                        <View style={styles.skinTextWrap}>
-                          <Text style={[styles.themeLabel, { color: active ? t.accent : t.text }]}>{option.label}</Text>
-                          <Text style={[styles.skinDesc, { color: t.faint }]}>{option.desc}</Text>
-                        </View>
-                        {active ? <Ionicons name="checkmark-circle" size={14} color={t.accent} /> : null}
-                      </View>
-                    </View>
-                  </Press>
-                );
-              })}
-            </View>
           </View>
         </FadeIn>
 
         <FadeIn delay={80}>
-          <View style={[styles.card, styles.listCard, cardChrome, soft ? t.cardShadow : null]}>
-            <View style={styles.sectionHead}>
-              <Text style={[styles.sectionTitle, { color: t.muted }]}>常用入口</Text>
-            </View>
-            <Row icon="ticket-outline" label="我的卡包" sub="优惠券与兑换" onPress={() => navigation.navigate('Coupons')} />
-            <Row icon="wallet-outline" label="充值与余额" sub="余额、回生点与兑换" onPress={() => navigation.navigate('Recharge')} />
-            <Row icon="receipt-outline" label="账单与订单" onPress={() => navigation.navigate('Orders')} />
-            <Row icon="headset-outline" label="联系客服" onPress={() => navigation.navigate('ServiceSessions')} />
-            <Row
-              icon="extension-puzzle-outline"
-              label="插件商店（实验）"
-              sub="云端模块下载、启用停用与热加载"
-              onPress={() => navigation.navigate('PluginStore')}
-              last
-            />
-          </View>
-        </FadeIn>
-
-        <FadeIn delay={110}>
-          <View style={[styles.card, styles.listCard, cardChrome, soft ? t.cardShadow : null]}>
+          <View style={[styles.card, cardChrome, soft ? t.cardShadow : null]}>
             <View style={styles.sectionHead}>
               <Text style={[styles.sectionTitle, { color: t.muted }]}>通用</Text>
             </View>
-            <Row
-              icon="cloud-download-outline"
-              label="存储与目录"
-              sub="公共目录 /storage/emulated/0/Download/EchoxDownload，自动创建"
-              value="公共目录"
-              onPress={() => navigation.navigate('DownloadSettings')}
-            />
+            <Row icon="wallet-outline" label="充值与余额" sub="余额、回生点与充值" onPress={() => navigation.navigate('Recharge')} />
+            <Row icon="location-outline" label="收货地址" sub="礼物收货地址管理" onPress={() => navigation.navigate('Addresses')} />
+            <Row icon="headset-outline" label="联系客服" onPress={() => navigation.navigate('ServiceSessions')} />
             <Row
               icon="file-tray-full-outline"
               label="存储空间"
-              sub="缓存、下载文件、Agent 工作区与自动清理"
+              sub="缓存、更新安装包与自动清理"
               onPress={() => navigation.navigate('Storage')}
             />
             <UpdatePanel />
@@ -365,7 +277,7 @@ export function SettingsScreen() {
         </FadeIn>
 
         <FadeIn delay={125}>
-          <View style={[styles.card, styles.listCard, cardChrome, soft ? t.cardShadow : null]}>
+          <View style={[styles.card, cardChrome, soft ? t.cardShadow : null]}>
             <View style={styles.sectionHead}>
               <Text style={[styles.sectionTitle, { color: t.muted }]}>安全</Text>
             </View>
@@ -373,7 +285,6 @@ export function SettingsScreen() {
               icon="shield-checkmark-outline"
               label="安全中心"
               sub="余额隐私与支付保护"
-              value={hideByDefault ? '余额默认隐藏' : '余额直接显示'}
               onPress={() => navigation.navigate('Security')}
               last
             />
@@ -381,7 +292,7 @@ export function SettingsScreen() {
         </FadeIn>
 
         <FadeIn delay={140}>
-          <View style={[styles.card, styles.listCard, cardChrome, soft ? t.cardShadow : null]}>
+          <View style={[styles.card, cardChrome, soft ? t.cardShadow : null]}>
             <View style={styles.sectionHead}>
               <Text style={[styles.sectionTitle, { color: t.muted }]}>网络</Text>
             </View>
@@ -420,19 +331,18 @@ export function SettingsScreen() {
         </FadeIn>
 
         <FadeIn delay={170}>
-          <View style={[styles.card, styles.listCard, cardChrome, soft ? t.cardShadow : null]}>
+          <View style={[styles.card, cardChrome, soft ? t.cardShadow : null]}>
             <View style={styles.sectionHead}>
               <Text style={[styles.sectionTitle, { color: t.muted }]}>关于与支持</Text>
             </View>
             <Row icon="chatbox-ellipses-outline" label="意见反馈" onPress={() => navigation.navigate('Feedback')} />
-            <Row icon="chatbubbles-outline" label="加入群聊" onPress={() => navigation.navigate('Chat')} />
             <Row icon="document-text-outline" label="用户协议" onPress={() => navigation.navigate('Legal', { doc: 'terms' })} />
             <Row icon="shield-checkmark-outline" label="隐私政策" onPress={() => navigation.navigate('Legal', { doc: 'privacy' })} />
-            <Row icon="information-circle-outline" label="关于 Echox" onPress={() => navigation.navigate('Legal', { doc: 'about' })} />
+            <Row icon="information-circle-outline" label="关于 EchoChat" onPress={() => navigation.navigate('Legal', { doc: 'about' })} />
             <Row
               icon="code-slash-outline"
               label={devUnlocked ? '开发者选项' : '版本号'}
-              sub={devUnlocked ? '调试模式与请求日志' : `Echox 源码社区 v${currentVersionName()}`}
+              sub={devUnlocked ? '调试模式与请求日志' : `EchoChat v${currentVersionName()}`}
               onPress={() => {
                 if (devUnlocked) navigation.navigate('Debug');
                 else tapVersion();
@@ -471,18 +381,16 @@ export function SettingsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   card: { padding: 16, marginBottom: 12 },
-  listCard: { paddingBottom: 6 },
-
-  accountHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatarWrap: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  avatar: { width: 48, height: 48 },
-  avatarText: { fontSize: 18, fontWeight: '800' },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  name: { fontSize: 16, fontWeight: '800', maxWidth: 130 },
-  username: { fontSize: 11, marginTop: 4 },
-  editBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99 },
-  editText: { fontSize: 11.5, fontWeight: '700' },
-
+  passwordBox: { paddingTop: 4, paddingBottom: 8 },
+  emptyText: { fontSize: 12.5, marginBottom: 12 },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  sectionTitle: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.4 },
+  sectionHint: { fontSize: 10.5 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 13 },
+  rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  rowLabel: { fontSize: 13.5, fontWeight: '600' },
+  rowSub: { fontSize: 10.5, marginTop: 2 },
+  rowValue: { fontSize: 11.5, maxWidth: 140 },
   banBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -492,24 +400,9 @@ const styles = StyleSheet.create({
     borderColor: '#fecaca',
     borderRadius: 10,
     padding: 10,
-    marginTop: 12,
+    marginVertical: 8,
   },
   banText: { flex: 1, fontSize: 11, color: '#b91c1c', lineHeight: 16 },
-
-  group: { marginTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
-  passwordBox: { paddingTop: 4, paddingBottom: 8 },
-  emptyText: { fontSize: 12.5, marginBottom: 12 },
-
-  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  sectionTitle: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.4 },
-  sectionHint: { fontSize: 10.5 },
-
-  row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 13 },
-  rowIcon: { width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  rowLabel: { fontSize: 13.5, fontWeight: '600' },
-  rowSub: { fontSize: 10.5, marginTop: 2 },
-  rowValue: { fontSize: 11.5, maxWidth: 140 },
-
   themeRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
   themeTile: { padding: 10 },
   themeMini: { height: 54, padding: 9, gap: 5, justifyContent: 'center' },
@@ -517,55 +410,8 @@ const styles = StyleSheet.create({
   themeMiniLine: { height: 5, borderRadius: 3 },
   themeFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
   themeLabel: { fontSize: 12, fontWeight: '700' },
-  skinHead: { marginTop: 16 },
-  skinPreview: { height: 54, borderRadius: 10, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6 },
-  skinBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    width: '82%',
-    height: 26,
-    borderTopLeftRadius: 6,
-    borderTopRightRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 4,
-    paddingTop: 6,
-  },
-  skinDot: { width: 5, height: 5, borderRadius: 2.5 },
-  skinSlot: { width: 12 },
-  skinPublish: {
-    position: 'absolute',
-    bottom: 15,
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-  },
-  skinPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    width: '72%',
-    height: 22,
-    borderRadius: 11,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 4,
-  },
-  skinSearch: {
-    position: 'absolute',
-    right: 6,
-    bottom: 10,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  skinTextWrap: { flex: 1 },
-  skinDesc: { fontSize: 9.5, marginTop: 1 },
-
   baseBox: { paddingBottom: 10, gap: 10 },
   input: { height: 44, paddingHorizontal: 12, fontSize: 13 },
-
   logout: { height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   logoutText: { fontSize: 13.5, fontWeight: '700' },
 });

@@ -109,7 +109,7 @@ export function RedPacketBubble({
             {packet.greeting}
           </Text>
           <View style={styles.bubbleFoot}>
-            <Text style={styles.bubbleLabel}>社区红包</Text>
+            <Text style={styles.bubbleLabel}>红包</Text>
             {statusText ? <Text style={styles.bubbleStatus}>{statusText}</Text> : null}
           </View>
         </View>

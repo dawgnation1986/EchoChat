@@ -25,11 +25,11 @@ const sections: { title: string; body: string }[] = [
   },
   {
     title: '内容规范',
-    body: '发布的源码必须拥有合法权利或授权，禁止发布破解、外挂、木马、侵权及违反法律法规的内容，违规内容会被下架并视情节封禁账号。',
+    body: '禁止发布违法、侵权、骚扰、诈骗或其他违反法律法规的内容，违规内容会被删除并视情节封禁账号。',
   },
   {
     title: '回生点与购买',
-    body: '回生点是站内虚拟积分，可通过签到与打赏获得，仅用于站内消费，不可提现、不可转让；付费源码购买成功后即完成交付，除平台原因外不支持退款。',
+    body: '回生点是站内虚拟积分，仅用于站内消费，不可提现、不可转让；付费服务购买成功后即完成交付，除平台原因外不支持退款。',
   },
   {
     title: '隐私说明',
@@ -150,7 +150,7 @@ export function AgreementGate({ children }: { children: React.ReactNode }) {
           </View>
         ) : null}
         <Text style={[styles.title, { color: t.text }]}>
-          {isUpdate ? '我们更新了用户协议' : '欢迎使用 Echox'}
+          {isUpdate ? '我们更新了用户协议' : '欢迎使用 EchoChat'}
         </Text>
         <Text style={[styles.subtitle, { color: t.muted }]}>
           {isUpdate

@@ -194,7 +194,7 @@ export function CustomerServiceScreen() {
     }
   };
 
-  const serviceName = service?.nickname || service?.username || 'Echox 官方客服';
+  const serviceName = service?.nickname || service?.username || 'EchoChat 官方客服';
   const statusText = order ? ORDER_STATUS[order.status] || '待发货' : '';
   const tracking = order?.tracking_no
     ? `${order.express_company || '快递'} ${order.tracking_no}`
@@ -294,9 +294,6 @@ export function CustomerServiceScreen() {
                         ? `￥${Number(order.amount_balance ?? 0).toFixed(2)}`
                         : `${formatCount(order.amount)} 回生点`}
                     </Text>
-                    <Press onPress={() => navigation.navigate('OrderDetail', { id: order.id })} hitSlop={6}>
-                      <Text style={[styles.orderDetailLink, { color: t.accent }]}>查看订单 ›</Text>
-                    </Press>
                   </View>
                 </View>
               ) : (
@@ -436,17 +433,6 @@ export function CustomerServiceScreen() {
               <View style={styles.menuItem}>
                 <Ionicons name="paper-plane-outline" size={18} color={t.accent} />
                 <Text style={[styles.menuText, { color: t.text }]}>一键发送订单号给客服</Text>
-              </View>
-            </Press>
-            <Press
-              onPress={() => {
-                setMenuOpen(false);
-                if (order) navigation.navigate('OrderDetail', { id: order.id });
-              }}
-            >
-              <View style={styles.menuItem}>
-                <Ionicons name="document-text-outline" size={18} color={t.body} />
-                <Text style={[styles.menuText, { color: t.text }]}>查看订单详情</Text>
               </View>
             </Press>
             <Press onPress={() => setMenuOpen(false)}>

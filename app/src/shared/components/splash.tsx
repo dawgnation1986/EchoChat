@@ -96,7 +96,7 @@ export function SplashOverlay() {
             style={[styles.word, { opacity: wordOpacity, transform: [{ translateX: wordX }] }]}
           />
         </View>
-        <Text style={styles.tagline}>源码社区</Text>
+        <Text style={styles.tagline}>EchoChat</Text>
       </Animated.View>
     </Modal>
   );

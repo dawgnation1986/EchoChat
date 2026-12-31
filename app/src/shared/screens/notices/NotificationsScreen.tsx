@@ -111,7 +111,7 @@ function NoticeRow({ item, onPress }: { item: NoticeItem; onPress: () => void })
                         ? '查看私信'
                         : item.order_id > 0
                           ? '查看订单'
-                          : '查看源码'}
+                          : '查看详情'}
                   </Text>
                   <Ionicons name="chevron-forward" size={11} color={t.accent} />
                 </View>

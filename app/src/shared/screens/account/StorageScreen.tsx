@@ -268,7 +268,7 @@ export function StorageScreen() {
             <Ionicons name="alert-circle-outline" size={22} color={t.faint} />
             <Text style={[styles.loadingTitle, { color: t.text }]}>{loadError || '暂时无法统计存储空间'}</Text>
             <Text style={[styles.catDesc, { color: t.faint }]}>
-              {loadError.indexOf('新版') >= 0 ? '请安装新版 Echox APP 后查看。' : '下拉或点右上角刷新再试一次。'}
+              {loadError.indexOf('新版') >= 0 ? '请安装新版 EchoChat 后查看。' : '下拉或点右上角刷新再试一次。'}
             </Text>
           </View>
         ) : (
@@ -283,7 +283,7 @@ export function StorageScreen() {
                 <View style={styles.legendRow}>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: t.accent }]} />
-                    <Text style={[styles.legendText, { color: t.muted }]}>Echox 已用</Text>
+                    <Text style={[styles.legendText, { color: t.muted }]}>EchoChat 已用</Text>
                   </View>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: '#f0b429' }]} />
@@ -294,7 +294,7 @@ export function StorageScreen() {
                     <Text style={[styles.legendText, { color: t.muted }]}>手机剩余可用</Text>
                   </View>
                 </View>
-                <Text style={[styles.summaryLabel, { color: t.muted }]}>Echox 已用空间</Text>
+                <Text style={[styles.summaryLabel, { color: t.muted }]}>EchoChat 已用空间</Text>
                 <Text style={[styles.summaryValue, { color: t.text }]}>{fmtSize(usage.appTotal)}</Text>
                 <Text style={[styles.summarySub, { color: t.faint }]}>
                   占手机 {usage.appPct < 1 ? usage.appPct.toFixed(2) : usage.appPct.toFixed(1)}% 存储空间 · 手机剩余可用{' '}
@@ -310,28 +310,8 @@ export function StorageScreen() {
                 fmtSize(usage.cache.bytes),
                 `包括网页缓存 ${fmtSize(usage.cache.webviewCache)}、图片与临时文件 ${fmtSize(
                   usage.cache.appCache + usage.cache.codeCache,
-                )}。缓存是运行过程中产生的临时数据，清理缓存不会影响登录状态、聊天记录与已安装插件。`,
+                )}。缓存是运行过程中产生的临时数据，清理缓存不会影响登录状态与聊天记录。`,
                 { label: '清理', onPress: onClearCache, loading: busy === 'cache' },
-              )}
-            </FadeIn>
-
-            <FadeIn delay={90}>
-              {renderCard(
-                'download-outline',
-                '下载的源码',
-                fmtSize(usage.source.bytes),
-                `${usage.source.count} 个压缩包 · 保存在 EchoxDownload/Source Code，清理后需要重新下载。`,
-                { label: '清理', onPress: onClearSource, loading: busy === 'source' },
-              )}
-            </FadeIn>
-
-            <FadeIn delay={120}>
-              {renderCard(
-                'extension-puzzle-outline',
-                '插件模块',
-                fmtSize(usage.plugins.bytes),
-                `${usage.plugins.count} 个模块文件 · 保存在 EchoxDownload/Plugins，清理后对应插件需到插件商店重新下载才能运行。`,
-                { label: '清理', onPress: onClearPlugins, loading: busy === 'plugins' },
               )}
             </FadeIn>
 
@@ -342,18 +322,6 @@ export function StorageScreen() {
                 fmtSize(usage.update.bytes),
                 `${usage.update.count} 个安装包 · 保存在 EchoxDownload/Update（公共下载目录），升级完成后即可清理。`,
                 { label: '清理', onPress: onClearUpdate, loading: busy === 'update' },
-              )}
-            </FadeIn>
-
-            <FadeIn delay={150}>
-              {renderCard(
-                'folder-open-outline',
-                'Agent 工作区',
-                fmtSize(usage.agent.bytes),
-                `${usage.agent.count} 个文件 · EchoxDownload/Agent（其中工作区 user 占 ${fmtSize(
-                  usage.agent.userBytes,
-                )}）。含你在 Agent 里创建的文件与已安装技能，请在 Agent 页面按工作区删除，不提供一键清理。`,
-                { label: '管理', onPress: () => navigation.navigate('Tabs', { screen: 'Agent' }) },
               )}
             </FadeIn>
 
@@ -384,7 +352,7 @@ export function StorageScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.autoTitle, { color: t.text }]}>自动清理缓存</Text>
                     <Text style={[styles.autoSub, { color: t.faint }]}>
-                      每次启动 APP 时统计缓存，超过所选大小时自动清理一次（只清缓存，不动下载的源码、插件模块与 Agent 文件）。
+                      每次启动 APP 时统计缓存，超过所选大小时自动清理一次（只清缓存，不影响登录状态与聊天记录）。
                     </Text>
                   </View>
                   <Switch

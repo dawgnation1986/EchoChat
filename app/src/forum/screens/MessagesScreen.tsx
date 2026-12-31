@@ -172,9 +172,9 @@ export function MessagesScreen() {
       key: 'public',
       scene: 'public',
       targetId: 0,
-      name: '社区公共群聊',
+      name: '公共聊天室',
       avatar: '',
-      preview: '全体社区成员都在的公共聊天室，点击进入',
+      preview: '所有人都能进入的公共聊天室，点击进入',
       time: '',
       updatedTs: Number.MAX_SAFE_INTEGER,
       unread: 0,
@@ -514,7 +514,7 @@ export function MessagesScreen() {
               {[
                 { key: 'addfriend', label: '新的朋友', icon: 'person-add' as const, bg: '#fa9d3b', go: () => navigation.navigate('AddFriend') },
                 { key: 'groups', label: '群聊', icon: 'people' as const, bg: '#07c160', go: () => navigation.navigate('ChatGroups') },
-                { key: 'public', label: '社区公共群聊', icon: 'chatbubbles' as const, bg: '#10aeff', go: () => navigation.navigate('Chat') },
+                { key: 'public', label: '公共聊天室', icon: 'chatbubbles' as const, bg: '#10aeff', go: () => navigation.navigate('Chat') },
               ].map((item, idx, arr) => (
                 <Press key={item.key} onPress={item.go}>
                   <View style={[styles.entryRow, idx < arr.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line }]}>

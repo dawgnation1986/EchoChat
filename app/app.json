@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "EchoChat",
-    "slug": "echox-quan",
+    "slug": "echochat",
     "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -45,8 +45,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.echochat.app",
       "infoPlist": {
-        "NSCameraUsageDescription": "允许 Echox 使用摄像头进行视频通话。",
-        "NSMicrophoneUsageDescription": "允许 Echox 使用麦克风进行语音通话与语音消息。"
+        "NSCameraUsageDescription": "允许 EchoChat 使用摄像头进行视频通话。",
+        "NSMicrophoneUsageDescription": "允许 EchoChat 使用麦克风进行语音通话与语音消息。"
       }
     },
     "plugins": [
@@ -61,7 +61,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "允许 Echox 访问相册，以便上传封面与截图。"
+          "photosPermission": "允许 EchoChat 访问相册，以便上传头像与图片。"
         }
       ],
       [
@@ -75,7 +75,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "允许 Echox 使用定位，自动填写收货地址的省市区。"
+          "locationWhenInUsePermission": "允许 EchoChat 使用定位，自动填写收货地址的省市区。"
         }
       ],
       [
@@ -94,15 +94,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "允许 Echox 使用相机扫描二维码。",
+          "cameraPermission": "允许 EchoChat 使用相机扫描二维码。",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "允许 Echox 使用麦克风进行语音输入。",
-          "speechRecognitionPermission": "允许 Echox 使用语音识别，将语音转成文字。"
+          "microphonePermission": "允许 EchoChat 使用麦克风进行语音输入。",
+          "speechRecognitionPermission": "允许 EchoChat 使用语音识别，将语音转成文字。"
         }
       ],
       "expo-asset",

@@ -140,7 +140,7 @@ export function AddFriendScreen() {
                   </View>
                 </Press>
                 <Text style={[styles.myAccount, { color: t.muted }]}>我的账号：{user.username}</Text>
-                <Text style={[styles.myQrTip, { color: t.faint }]}>扫一扫上面的二维码，在 Echox 里查看我的主页</Text>
+                <Text style={[styles.myQrTip, { color: t.faint }]}>扫一扫上面的二维码，在 EchoChat 里查看我的主页</Text>
               </View>
             ) : (
               <Empty icon="lock-closed-outline" title="登录后可展示我的二维码" actionLabel="去登录" onAction={() => navigation.navigate('Login')} />
@@ -157,7 +157,7 @@ export function AddFriendScreen() {
         sub={user ? `@${user.username} · ID ${user.id}` : ''}
         avatar={user?.avatar}
         avatarText={user?.nickname || user?.username}
-        tip="扫一扫上面的二维码，在 Echox 里查看我的主页"
+        tip="扫一扫上面的二维码，在 EchoChat 里查看我的主页"
       />
     </View>
   );

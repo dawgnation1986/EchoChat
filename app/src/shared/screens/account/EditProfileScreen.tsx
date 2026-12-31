@@ -134,7 +134,7 @@ export function EditProfileScreen() {
                   />
                 ) : (
                   <View style={styles.avatarFallback}>
-                    <Text style={styles.avatarInitial}>{initialOf(user.nickname || user.username || 'Echox')}</Text>
+                    <Text style={styles.avatarInitial}>{initialOf(user.nickname || user.username || 'EchoChat')}</Text>
                   </View>
                 )}
                 <View style={styles.avatarBadge}>

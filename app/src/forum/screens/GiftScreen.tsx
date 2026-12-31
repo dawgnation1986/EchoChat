@@ -189,13 +189,6 @@ export function GiftScreen() {
                   <Text style={[styles.stateSub, { color: t.muted }]}>对方填好收货地址后由商城安排发货</Text>
                 )}
               </View>
-              {gift.is_receiver && gift.order_id ? (
-                <Press onPress={() => navigation.navigate('OrderDetail', { id: gift.order_id as number })} hitSlop={6}>
-                  <View style={styles.orderLink}>
-                    <Text style={styles.orderLinkText}>查看订单 ›</Text>
-                  </View>
-                </Press>
-              ) : null}
             </View>
           ) : null}
 
