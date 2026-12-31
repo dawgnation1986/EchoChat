@@ -28,10 +28,10 @@ jobs:
       run:
         working-directory: app
     env:
-      ECHOX_API_BASE: ${{ secrets.ECHOX_API_BASE }}
-      # 写入安装包默认接口地址，避免退出 APP 后找不到后端
-      EXPO_PUBLIC_API_BASE: ${{ secrets.ECHOX_API_BASE }}
-      ECHOX_RELEASE_TOKEN: ${{ secrets.ECHOX_RELEASE_TOKEN }}
+      # EchoChat Demo：接口指向新服务器 212.189.107.102（不配 release-hook，跳过版本同步步骤）
+      ECHOX_API_BASE: ''
+      EXPO_PUBLIC_API_BASE: http://212.189.107.102
+      ECHOX_RELEASE_TOKEN: ''
 
     steps:
       - name: 检出代码
@@ -82,16 +82,16 @@ jobs:
         run: |
           mkdir -p ../dist
           cp android/app/build/outputs/apk/release/app-release.apk \
-             "../dist/echox-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}.apk"
+             "../dist/echochat-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}.apk"
 
       - name: 发布 Release
         id: release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.version.outputs.name }}
-          name: Echox v${{ steps.version.outputs.name }}
+          name: EchoChat v${{ steps.version.outputs.name }}
           body: |
-            Echox 源码社区 Android 安装包
+            EchoChat Demo Android 安装包
             - 版本：v${{ steps.version.outputs.name }}
             - 版本号：${{ steps.version.outputs.code }}
             - 提交：${{ github.sha }}
@@ -106,7 +106,7 @@ jobs:
             echo "未配置 ECHOX_RELEASE_TOKEN，跳过自动同步"
             exit 0
           fi
-          APK="echox-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}.apk"
+          APK="echochat-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}.apk"
           URL="${GITHUB_SERVER_URL}/${{ github.repository }}/releases/download/v${{ steps.version.outputs.name }}/${APK}"
           curl -sS -X POST "${ECHOX_API_BASE%/}/api/app/release-hook" \
             -H "Content-Type: application/json" \

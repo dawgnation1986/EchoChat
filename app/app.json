@@ -85,7 +85,8 @@
             "buildArchs": [
               "arm64-v8a",
               "armeabi-v7a"
-            ]
+            ],
+            "usesCleartextTraffic": true
           }
         }
       ],
@@ -108,7 +109,8 @@
       "./plugins/with-packaging-fix"
     ],
     "extra": {
-      "apiPort": 8090
+      "apiPort": 8090,
+      "apiBase": "http://212.189.107.102"
     }
   }
 }

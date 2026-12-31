@@ -101,7 +101,7 @@ export function mirrorLabel(prefix: string): string {
 export type UpdateResult = { info: AppVersion; hasUpdate: boolean };
 
 /** GitHub 仓库：后台没配置时使用这个默认仓库 */
-const GITHUB_REPO = 'dawgnation1986/echox-quan';
+const GITHUB_REPO = 'dawgnation1986/EchoChat';
 
 /** 版本号统一换算成可比较的构建号：1.1.0 -> 10100 */
 function semverCode(name: string): number {
