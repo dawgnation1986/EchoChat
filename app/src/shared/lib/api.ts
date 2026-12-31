@@ -479,6 +479,30 @@ export type Site = {
   created_at: string;
 };
 
+
+export type MomentComment = {
+  id: number;
+  moment_id: number;
+  user_id: number;
+  content: string;
+  created_at: string;
+  user: { id: number; nickname: string; username: string; avatar: string };
+};
+
+export type MomentItem = {
+  id: number;
+  user_id: number;
+  content: string;
+  images: string[];
+  location: string;
+  created_at: string;
+  is_mine: boolean;
+  likes_count: number;
+  liked: boolean;
+  comments: MomentComment[];
+  user: { id: number; nickname: string; username: string; avatar: string };
+};
+
 export type Goods = {
   id: number;
   name: string;
@@ -1587,6 +1611,16 @@ export const Api = {
   deleteWebsite: (id: number) => request(`/websites/${id}`, { method: 'DELETE' }),
 
   clickWebsite: (id: number) => request(`/websites/${id}/click`, { method: 'POST' }),
+
+
+  moments: () => request<{ list: MomentItem[] }>('/moments'),
+  createMoment: (payload: { content: string; images?: string[]; location?: string }) =>
+    request<{ id: number }>('/moments', { method: 'POST', body: payload }),
+  likeMoment: (id: number) =>
+    request<{ liked: boolean; likes_count: number }>(`/moments/${id}/like`, { method: 'POST' }),
+  commentMoment: (id: number, content: string) =>
+    request<{ comment: MomentComment }>(`/moments/${id}/comment`, { method: 'POST', body: { content } }),
+  deleteMoment: (id: number) => request(`/moments/${id}`, { method: 'DELETE' }),
 
   goods: (category = '') =>
     request<{ list: Goods[]; categories: string[] }>(`/goods?category=${encodeURIComponent(category)}`),

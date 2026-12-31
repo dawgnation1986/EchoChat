@@ -34,6 +34,7 @@ require __DIR__ . '/api/forum.php';
 require __DIR__ . '/api/redpacket.php';
 require __DIR__ . '/api/gift.php';
 require __DIR__ . '/api/plugins.php';
+require __DIR__ . '/api/moments.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -205,6 +206,11 @@ $routes = [
     ['GET', '/plugins/detail', 'api_plugin_detail'],
     ['GET', '/plugins/bundle', 'api_plugin_bundle'],
     ['POST', '/plugins/key', 'api_plugin_key'],
+    ['GET', '/moments', 'api_moments_feed'],
+    ['POST', '/moments', 'api_moment_create'],
+    ['POST', '/moments/{id}/like', 'api_moment_like'],
+    ['POST', '/moments/{id}/comment', 'api_moment_comment'],
+    ['DELETE', '/moments/{id}', 'api_moment_delete'],
     ['GET', '/goods', 'api_goods_list'],
     ['GET', '/goods/{id}', 'api_goods_detail'],
     ['POST', '/goods/{id}/buy', 'api_goods_buy'],
