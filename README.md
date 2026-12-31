@@ -3,17 +3,14 @@
 > 类微信即时通讯 App —— 基于 **Echox_Quan**（`3b7117c`，2026-12-31）二改；界面设计沿用 Echox 既有风格；交互/功能布局参考开源项目 `zero19124/wechat-clone-v2`（仅参考，不直接拷素材）。
 > 本仓库用于承载 EchoChat 产品迭代；Echox 原仓库保持独立。
 
-## 组成
+## 组成（根目录只保留 app / backend / tools）
 
 | 目录 | 说明 |
 | --- | --- |
-| `app/` | 客户端：React Native 0.81 / Expo SDK 54 / TypeScript（消息中心、单聊、群聊、通话、红包、礼物、二维码等） |
-| `backend/server/` | PHP 8.2 API（私聊/群聊/公共群/红包/礼物/通话/钱包/上传/WS 网关等，现有能力基线） |
-| `backend/admin/` | Laravel 管理后台（现有 Echox 后台；EchoChat 新增/重做面板采用 **Laravel + Filament 3** 开源后台框架） |
-| `backend/database/` | schema + 增量 upgrade SQL |
-| `backend/ws/` | WebSocket 网关（PHP CLI；后续可演进 Node.js IM 服务） |
-| `docs/` | 项目文档（`docs/echochat-plan.md` 为 EchoChat 二改计划） |
-| `rtc-panel/`、`plugin-*`、`misc/` | 沿用自 Echox 的工具与模块（非聊天核心，按需保留） |
+| `app/` | 客户端（React Native / Expo / TypeScript；EchoChat 正在按微信式底栏与页面精简，样式沿用 Echox 设计） |
+| `backend/` | 服务端：`server/`（PHP API）、`admin/`（Laravel 管理后台）、`database/`（SQL）、`ws/`（WebSocket 网关）、`index.php`（统一入口） |
+| `tools/` | 工具与文档：`docs/`、`scripts/`、`rtc-panel/`、`misc/`、`start-all.bat` |
+| `.github/workflows/` | Android 构建与 Release（Demo 接口指向 `http://212.189.107.102` 时可出包） |
 
 ## 当前状态（基线）
 
