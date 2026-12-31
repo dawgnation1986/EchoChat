@@ -14,7 +14,7 @@
       "backgroundColor": "#ffffff"
     },
     "android": {
-      "package": "com.echox.quan",
+      "package": "com.echochat.app",
       "versionCode": 2,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
@@ -43,7 +43,7 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.echox.quan",
+      "bundleIdentifier": "com.echochat.app",
       "infoPlist": {
         "NSCameraUsageDescription": "允许 Echox 使用摄像头进行视频通话。",
         "NSMicrophoneUsageDescription": "允许 Echox 使用麦克风进行语音通话与语音消息。"
