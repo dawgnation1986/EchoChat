@@ -62,7 +62,11 @@ function normalizeBase(value: string): string {
 
 /** 所有可能可用的接口地址（当前地址 → 环境变量 → 调试主机 → 局域网直连 → 本机兜底） */
 function baseCandidates(): string[] {
-  const list = [base, envBase(), webBase(), guessBase(), lanBase(), DEFAULT_BASE]
+  const web = webBase();
+  const list = (Platform.OS === 'web' && web
+    ? [web, base, envBase(), guessBase(), lanBase(), DEFAULT_BASE]
+    : [base, envBase(), webBase(), guessBase(), lanBase(), DEFAULT_BASE]
+  )
     .map(normalizeBase)
     .filter(Boolean);
   return Array.from(new Set(list));
@@ -145,9 +149,22 @@ async function initApi(): Promise<void> {
   } catch {
     logs = [];
   }
-  // 地址优先级：用户保存的地址 → 上次可用地址 → 环境变量 → 网页同源 → Expo 调试主机 → 本地兜底
+  // 网页版永远以当前页面同源地址为准（避免 localStorage 里历史保存的旧服务器地址把请求带偏）
+  const web = Platform.OS === 'web' ? webBase() : '';
+  if (web) {
+    base = web;
+    token = savedToken || '';
+    if (savedBase !== web || lastGood !== web) {
+      AsyncStorage.multiSet([
+        [BASE_KEY, web],
+        [LAST_GOOD_KEY, web],
+      ]).catch(() => undefined);
+    }
+    return;
+  }
+  // 原生端地址优先级：用户保存的地址 → 上次可用地址 → 环境变量 → Expo 调试主机 → 本地兜底
   const known = savedBase || lastGood;
-  base = known || envBase() || webBase() || guessBase() || DEFAULT_BASE;
+  base = known || envBase() || guessBase() || DEFAULT_BASE;
   token = savedToken || '';
   // 已有可用地址时不再阻塞探活：真正连不上时 requestInner 会自动切换并记住新地址
   if (!known) {
@@ -316,6 +333,22 @@ async function requestInner<T = any>(path: string, options: Options = {}): Promi
     json = await response.json();
   } catch {
     throw new ApiError(`服务器响应异常（${response.status}）`, response.status);
+  }
+  if (json && json.success !== true && typeof json.message === 'string' && json.message.indexOf('接口不存在') >= 0) {
+    const web = Platform.OS === 'web' ? webBase() : '';
+    if (web && normalizeBase(apiBase()) !== normalizeBase(web)) {
+      base = web;
+      AsyncStorage.multiSet([
+        [BASE_KEY, web],
+        [LAST_GOOD_KEY, web],
+      ]).catch(() => undefined);
+      response = await send(web);
+      try {
+        json = await response.json();
+      } catch {
+        throw new ApiError(`服务器响应异常（${response.status}）`, response.status);
+      }
+    }
   }
   if (!json || json.success !== true) {
     throw new ApiError(json?.message || '请求失败，请稍后再试', json?.code ?? response.status);
