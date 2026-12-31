@@ -1010,9 +1010,8 @@ export function goodsUnitPrice(g: Goods): number {
 
 /** 商品价格文案：余额显示 ￥，回生点显示点数 */
 export function goodsPriceText(g: Goods): string {
-  return g.price_currency === 'balance'
-    ? `￥${Number(g.price_balance ?? 0).toFixed(2)}`
-    : `${g.price} 回生点`;
+  const value = g.price_currency === 'balance' ? Number(g.price_balance ?? 0) : Number(g.price ?? 0);
+  return `￥${value.toFixed(2)}`;
 }
 
 /** 订单金额文案，兼容旧数据 */

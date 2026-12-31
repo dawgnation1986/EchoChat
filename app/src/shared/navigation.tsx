@@ -31,6 +31,10 @@ import { StorageScreen } from './screens/account/StorageScreen';
 import { StorageAppDataScreen } from './screens/account/StorageAppDataScreen';
 import { QrScanScreen } from './screens/QrScanScreen';
 import { QrCardScreen } from './screens/QrCardScreen';
+import { WalletScreen } from './screens/account/WalletScreen';
+import { GiftMallScreen } from '../forum/screens/GiftMallScreen';
+import { MomentsScreen } from '../forum/screens/MomentsScreen';
+import { ComingScreen } from './screens/ComingScreen';
 import { GroupListScreen } from '../forum/screens/groups/GroupListScreen';
 import { CreateGroupScreen } from '../forum/screens/groups/CreateGroupScreen';
 import { GroupChatScreen } from '../forum/screens/groups/GroupChatScreen';
@@ -81,6 +85,10 @@ export type RootStackParamList = {
   Debug: undefined;
   QrScan: undefined;
   QrCard: undefined;
+  Wallet: undefined;
+  GiftMall: undefined;
+  Moments: undefined;
+  Coming: { title: string; icon?: string; desc?: string };
   ChatGroups: undefined;
   CreateGroup: undefined;
   GroupChat: { id: number };
@@ -248,6 +256,10 @@ export function AppNavigator() {
         <Stack.Screen name="Debug" component={DebugScreen} />
         <Stack.Screen name="QrScan" component={QrScanScreen} options={{ animation: 'fade_from_bottom' }} />
         <Stack.Screen name="QrCard" component={QrCardScreen} />
+        <Stack.Screen name="Wallet" component={WalletScreen} />
+        <Stack.Screen name="GiftMall" component={GiftMallScreen} />
+        <Stack.Screen name="Moments" component={MomentsScreen} />
+        <Stack.Screen name="Coming" component={ComingScreen} />
         <Stack.Screen name="ChatGroups" component={GroupListScreen} />
         <Stack.Screen name="CreateGroup" component={CreateGroupScreen} />
         <Stack.Screen name="GroupChat" component={GroupChatScreen} />

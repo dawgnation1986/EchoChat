@@ -25,7 +25,6 @@ const WX = {
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const toast = useToast();
   const { user, applyUser } = useAuth();
 
   useFocusEffect(
@@ -53,10 +52,10 @@ export function ProfileScreen() {
   };
 
   const grid: { key: string; label: string; icon: IconName; color: string; go: () => void }[] = [
-    { key: 'favorites', label: '收藏', icon: 'star-outline', color: '#F59E0B', go: () => toast.show('收藏功能即将上线') },
-    { key: 'moments', label: '朋友圈', icon: 'images-outline', color: '#2782D7', go: () => toast.show('朋友圈即将上线，敬请期待') },
-    { key: 'cards', label: '卡包', icon: 'card-outline', color: '#07C160', go: () => requireLogin(() => navigation.navigate('Recharge')) },
-    { key: 'emoji', label: '表情', icon: 'happy-outline', color: '#F97316', go: () => toast.show('表情商店即将上线') },
+    { key: 'favorites', label: '收藏', icon: 'star-outline', color: '#F59E0B', go: () => navigation.navigate('Coming', { title: '收藏', icon: 'star-outline' }) },
+    { key: 'moments', label: '朋友圈', icon: 'images-outline', color: '#2782D7', go: () => navigation.navigate('Moments') },
+    { key: 'cards', label: '卡包', icon: 'card-outline', color: '#07C160', go: () => navigation.navigate('Coming', { title: '卡包', icon: 'card-outline' }) },
+    { key: 'emoji', label: '表情', icon: 'happy-outline', color: '#F97316', go: () => navigation.navigate('Coming', { title: '表情', icon: 'happy-outline' }) },
   ];
 
   const rows: { key: string; label: string; icon: IconName; color: string; sub?: string; go: () => void }[] = [
@@ -114,7 +113,7 @@ export function ProfileScreen() {
         </View>
 
         {/* 服务入口 */}
-        <Press onPress={() => requireLogin(() => navigation.navigate('Recharge'))}>
+        <Press onPress={() => requireLogin(() => navigation.navigate('Wallet'))}>
           <View style={styles.serviceRow}>
             <View style={[styles.iconWrap, { backgroundColor: '#07C16016' }]}>
               <Ionicons name="wallet" size={21} color="#07C160" />
