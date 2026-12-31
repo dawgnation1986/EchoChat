@@ -39,7 +39,8 @@
         "BLUETOOTH_CONNECT",
         "WAKE_LOCK",
         "SYSTEM_ALERT_WINDOW"
-      ]
+      ],
+      "softwareKeyboardLayoutMode": "resize"
     },
     "ios": {
       "supportsTablet": false,
