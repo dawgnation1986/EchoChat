@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -54,7 +55,7 @@ type Props = {
   variant?: Variant;
 };
 
-type StickerPreview = { token: string; source: number };
+type StickerPreview = { token: string; source: number | { uri: string } };
 
 /**
  * 消息输入控件：
@@ -79,6 +80,7 @@ export function MessageComposer({
   onSendVoice,
   variant = 'simple',
 }: Props) {
+  const navigation = useNavigation<any>();
   const { t } = useTheme();
   const soft = t.mode === 'soft';
   const toast = useToast();
@@ -377,6 +379,26 @@ export function MessageComposer({
     setPanel(null);
   };
 
+  /** 表情面板删除键：先清掉已选表情预览，否则删掉最后一个文字/表情 token */
+  const deleteLast = () => {
+    if (isWechat && sticker) {
+      setSticker(null);
+      return;
+    }
+    if (!value) return;
+    const m = value.match(/\[e:[a-z0-9]+:[0-9a-z]+\]$/i);
+    onChangeText(m ? value.slice(0, -m[0].length) : value.slice(0, -1));
+  };
+
+  const openEmojiManage = () => {
+    setPanel(null);
+    try {
+      navigation.navigate('CustomEmoji');
+    } catch {
+      // 非导航环境忽略
+    }
+  };
+
   /** wechat：选图 → 上传 → 直接发送（不经过待发栏和发送钮） */
   const chooseImagesDirect = async () => {
     setPanel(null);
@@ -627,7 +649,7 @@ export function MessageComposer({
         </View>
 
         {panel === 'emoji' ? (
-          <EmojiPanel onPick={pickEmoji} height={228} hint="点表情预览到输入框" />
+          <EmojiPanel onPick={pickEmoji} onDelete={deleteLast} onManage={openEmojiManage} height={260} hint="点表情预览到输入框" />
         ) : null}
         {panel === 'plus' ? renderPlusPanel() : null}
 
@@ -725,7 +747,7 @@ export function MessageComposer({
         </Press>
       </View>
 
-      {panel === 'emoji' ? <EmojiPanel onPick={pickEmoji} /> : null}
+      {panel === 'emoji' ? <EmojiPanel onPick={pickEmoji} onDelete={deleteLast} onManage={openEmojiManage} /> : null}
 
       {panel === 'plus' ? renderPlusPanel() : null}
 

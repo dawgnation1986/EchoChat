@@ -32,6 +32,7 @@ import { StorageAppDataScreen } from './screens/account/StorageAppDataScreen';
 import { QrScanScreen } from './screens/QrScanScreen';
 import { QrCardScreen } from './screens/QrCardScreen';
 import { WalletScreen } from './screens/account/WalletScreen';
+import { CustomEmojiScreen } from './screens/account/CustomEmojiScreen';
 import { GiftMallScreen } from '../forum/screens/GiftMallScreen';
 import { MomentsScreen } from '../forum/screens/MomentsScreen';
 import { ComingScreen } from './screens/ComingScreen';
@@ -86,6 +87,7 @@ export type RootStackParamList = {
   QrScan: undefined;
   QrCard: undefined;
   Wallet: undefined;
+  CustomEmoji: undefined;
   GiftMall: undefined;
   Moments: undefined;
   Coming: { title: string; icon?: string; desc?: string };
@@ -257,6 +259,7 @@ export function AppNavigator() {
         <Stack.Screen name="QrScan" component={QrScanScreen} options={{ animation: 'fade_from_bottom' }} />
         <Stack.Screen name="QrCard" component={QrCardScreen} />
         <Stack.Screen name="Wallet" component={WalletScreen} />
+        <Stack.Screen name="CustomEmoji" component={CustomEmojiScreen} />
         <Stack.Screen name="GiftMall" component={GiftMallScreen} />
         <Stack.Screen name="Moments" component={MomentsScreen} />
         <Stack.Screen name="Coming" component={ComingScreen} />

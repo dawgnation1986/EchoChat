@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Api, AppVersion } from '../../lib/api';
@@ -62,16 +62,18 @@ export function ProfileScreen() {
   };
 
   const confirmLogout = () => {
+    const doLogout = async () => {
+      await logout();
+      toast.show('已退出登录');
+    };
+    if (Platform.OS === 'web') {
+      // React Native Web 的 Alert 不支持按钮回调，Web 端改用浏览器确认框
+      if ((globalThis as any).confirm?.('确定要退出当前账号吗？')) doLogout();
+      return;
+    }
     Alert.alert('退出登录', '确定要退出当前账号吗？', [
       { text: '取消', style: 'cancel' },
-      {
-        text: '退出',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          toast.show('已退出登录');
-        },
-      },
+      { text: '退出', style: 'destructive', onPress: doLogout },
     ]);
   };
 
@@ -87,7 +89,7 @@ export function ProfileScreen() {
     { key: 'favorites', label: '收藏', icon: 'star-outline', color: '#F59E0B', go: () => navigation.navigate('Coming', { title: '收藏', icon: 'star-outline' }) },
     { key: 'moments', label: '朋友圈', icon: 'images-outline', color: '#2782D7', go: () => navigation.navigate('Moments') },
     { key: 'cards', label: '卡包', icon: 'card-outline', color: '#07C160', go: () => navigation.navigate('Coming', { title: '卡包', icon: 'card-outline' }) },
-    { key: 'emoji', label: '表情', icon: 'happy-outline', color: '#F97316', go: () => navigation.navigate('Coming', { title: '表情', icon: 'happy-outline' }) },
+    { key: 'emoji', label: '表情', icon: 'happy-outline', color: '#F97316', go: () => navigation.navigate('CustomEmoji') },
   ];
 
   const rows: { key: string; label: string; icon: IconName; color: string; sub?: string; go: () => void }[] = [

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Api, ApiError, getToken } from '../../lib/api';
@@ -89,17 +89,18 @@ export function SettingsScreen() {
   };
 
   const confirmLogout = () => {
+    const doLogout = async () => {
+      await logout();
+      toast.show('已退出登录');
+      navigation.goBack();
+    };
+    if (Platform.OS === 'web') {
+      if ((globalThis as any).confirm?.('确定要退出当前账号吗？')) doLogout();
+      return;
+    }
     Alert.alert('退出登录', '确定要退出当前账号吗？', [
       { text: '取消', style: 'cancel' },
-      {
-        text: '退出',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          toast.show('已退出登录');
-          navigation.goBack();
-        },
-      },
+      { text: '退出', style: 'destructive', onPress: doLogout },
     ]);
   };
 

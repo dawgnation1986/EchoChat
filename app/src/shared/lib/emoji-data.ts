@@ -1,7 +1,7 @@
 /** 内置表情包清单（来源 emoji.zip，图片打进 App 包；token 形如 [e:aru:001]） */
 /* eslint-disable @typescript-eslint/no-var-requires */
 
-export type EmojiItem = { id: string; label: string; source: number };
+export type EmojiItem = { id: string; label: string; source: number | { uri: string } };
 export type EmojiPack = { key: string; name: string; cover: number; items: EmojiItem[] };
 
 export const EMOJI_PACKS: EmojiPack[] = [

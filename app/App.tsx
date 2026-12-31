@@ -20,6 +20,7 @@ import { UpdateGate } from './src/shared/lib/update';
 import { useAuth } from './src/shared/lib/auth';
 import { addRealtimeListener, canUseRealtime, connectRealtime, disconnectRealtime } from './src/shared/lib/realtime';
 import { cleanupLegacyPrivateApks, runAutoCleanIfNeeded } from './src/shared/lib/storage-usage';
+import { loadCustomEmojis } from './src/shared/lib/emoji';
 
 function RealtimeGate() {
   const { user } = useAuth();
@@ -39,6 +40,10 @@ function RealtimeGate() {
 }
 
 export default function App() {
+  useEffect(() => {
+    loadCustomEmojis().catch(() => undefined);
+  }, []);
+
   useEffect(() => {
     // 启动后延迟跑两件清理：1) 清掉旧版遗留在私有目录的更新安装包（私有目录只放敏感数据）；
     // 2) 开启自动清理且缓存超过阈值时清缓存（不动下载的源码 / 插件 / Agent 文件）
