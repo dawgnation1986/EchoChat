@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -29,6 +29,7 @@ import { pickImages, uploadImageAsset, UploadedImage } from '../../shared/lib/up
 import { timeAgo } from '../../shared/lib/utils';
 import { Avatar, Backdrop, Press, useToast } from '../../shared/components/ui';
 import { RootStackParamList } from '../../shared/navigation';
+import { SubTabBar, SubTabKey } from '../../shared/components/sub-tab-bar';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -62,6 +63,8 @@ async function uploadMomentVideo(asset: ImagePicker.ImagePickerAsset): Promise<{
 /** 朋友圈（按 wechat-clone-v2 骨架）：下拉放大封面/点封面全屏/可换封面/单击发布图文视频/长按只发文字/点赞评论删除 */
 export function MomentsScreen() {
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Moments'>>();
+  const activeTab = ((route.params?.from as SubTabKey) || 'Discover') as SubTabKey;
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { user } = useAuth();
@@ -304,7 +307,8 @@ export function MomentsScreen() {
     <View style={styles.root}>
       <Backdrop />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 30 }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#999" />}
         keyboardShouldPersistTaps="handled"
@@ -651,6 +655,7 @@ export function MomentsScreen() {
           </Press>
         </View>
       </Modal>
+      <SubTabBar active={activeTab} />
     </View>
   );
 }

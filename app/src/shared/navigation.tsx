@@ -91,7 +91,7 @@ export type RootStackParamList = {
   Wallet: undefined;
   CustomEmoji: undefined;
   GiftMall: undefined;
-  Moments: undefined;
+  Moments: { from?: keyof TabParamList } | undefined;
   Coming: { title: string; icon?: string; desc?: string };
   ChatGroups: undefined;
   CreateGroup: undefined;

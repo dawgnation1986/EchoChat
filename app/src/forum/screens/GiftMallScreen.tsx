@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Api, goodsPriceText, Goods } from '../../shared/lib/api';
 import { Backdrop, Empty, Loader, Press, useToast } from '../../shared/components/ui';
 import { RootStackParamList } from '../../shared/navigation';
+import { SubTabBar } from '../../shared/components/sub-tab-bar';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -93,7 +94,7 @@ export function GiftMallScreen() {
           <Empty icon="gift-outline" title="礼物商城还没有上架礼物" desc="管理员可在后台「礼物商品」中上架" />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: 10, paddingBottom: insets.bottom + 30 }} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 10, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
           <View style={styles.grid}>
             {list.map((g) => (
               <Press key={g.id} onPress={() => setDetail(g)} style={styles.cardWrap}>
@@ -159,6 +160,7 @@ export function GiftMallScreen() {
           ) : null}
         </View>
       </Modal>
+      <SubTabBar active="Discover" />
     </View>
   );
 }

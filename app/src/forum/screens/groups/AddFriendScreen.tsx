@@ -180,12 +180,16 @@ export function AddFriendScreen() {
                         </Text>
                       </View>
                     </Press>
-                    <Press onPress={() => openRequest(u)} hitSlop={6}>
-                      <View style={styles.addBtn}>
-                        <Ionicons name="add" size={14} color="#FFFFFF" />
-                        <Text style={styles.addBtnText}>添加</Text>
-                      </View>
-                    </Press>
+                    {u.is_friend ? (
+                      <Text style={styles.isFriendText}>已是好友</Text>
+                    ) : (
+                      <Press onPress={() => openRequest(u)} hitSlop={6}>
+                        <View style={styles.addBtn}>
+                          <Ionicons name="add" size={14} color="#FFFFFF" />
+                          <Text style={styles.addBtnText}>添加</Text>
+                        </View>
+                      </Press>
+                    )}
                   </View>
                 ))}
               </View>
@@ -314,6 +318,7 @@ const styles = StyleSheet.create({
   resultId: { fontSize: 12.5, color: WX.sub, marginTop: 3 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 30, paddingHorizontal: 10, borderRadius: 6, backgroundColor: WX.green },
   addBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  isFriendText: { fontSize: 13, color: WX.sub },
   entryRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: WX.white },
   entryIcon: { width: 36, height: 36, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   entryBody: { flex: 1, flexDirection: 'row', alignItems: 'center', marginLeft: 12, paddingRight: 14, height: 54 },

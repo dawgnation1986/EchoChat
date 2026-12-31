@@ -24,7 +24,7 @@ export function DiscoverScreen() {
     {
       key: 'g1',
       rows: [
-        { key: 'moments', label: '朋友圈', icon: 'images', color: '#F59E0B', go: () => navigation.navigate('Moments') },
+        { key: 'moments', label: '朋友圈', icon: 'images', color: '#F59E0B', go: () => navigation.navigate('Moments', { from: 'Discover' }) },
       ],
     },
     {

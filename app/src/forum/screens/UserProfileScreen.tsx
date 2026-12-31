@@ -34,6 +34,7 @@ export function UserProfileScreen({ route }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [isSelf, setIsSelf] = useState(false);
   const [following, setFollowing] = useState(false);
+  const [isFriend, setIsFriend] = useState(false);
   const [follows, setFollows] = useState(0);
   const [fans, setFans] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
@@ -48,6 +49,7 @@ export function UserProfileScreen({ route }: Props) {
       setProfile(detail.user as User);
       setIsSelf(social.is_self);
       setFollowing(social.is_following);
+      setIsFriend(!!social.is_friend);
       setFollows(social.stats.follows ?? 0);
       setFans(social.stats.fans ?? 0);
       setMoments((feed.list || []).filter((m) => Number(m.user_id) === Number(id)).slice(0, 3));
@@ -87,7 +89,13 @@ export function UserProfileScreen({ route }: Props) {
     if (!me) return navigation.navigate('Login');
     try {
       const r = await Api.sendFriendRequest(id);
-      toast.show(r.status === 1 ? '对方也向你发送了申请，已直接成为好友' : '好友申请已发送，等待对方确认');
+      if (r.status === 1) {
+        setIsFriend(true);
+        setFollowing(true);
+        toast.show('对方也向你发送了申请，已直接成为好友');
+      } else {
+        toast.show('好友申请已发送，等待对方确认');
+      }
     } catch (error) {
       toast.show(error instanceof ApiError ? error.message : '发送申请失败');
     }
@@ -175,12 +183,14 @@ export function UserProfileScreen({ route }: Props) {
                   <Text style={styles.msgBtnText}>发消息</Text>
                 </View>
               </Press>
-              <Press onPress={addFriend}>
-                <View style={styles.actionBtn}>
-                  <Ionicons name="person-add-outline" size={15} color={WX.link} />
-                  <Text style={styles.actionText}>加好友</Text>
-                </View>
-              </Press>
+              {!isFriend ? (
+                <Press onPress={addFriend}>
+                  <View style={styles.actionBtn}>
+                    <Ionicons name="person-add-outline" size={15} color={WX.link} />
+                    <Text style={styles.actionText}>加好友</Text>
+                  </View>
+                </Press>
+              ) : null}
               <Press onPress={() => navigation.navigate('GiftPicker', { toId: id, toName: profile.nickname })}>
                 <View style={styles.actionBtn}>
                   <Ionicons name="gift-outline" size={15} color={WX.link} />
@@ -200,7 +210,7 @@ export function UserProfileScreen({ route }: Props) {
         <View style={styles.gap} />
 
         {/* 朋友圈 */}
-        <Press onPress={() => navigation.navigate('Moments')}>
+        <Press onPress={() => navigation.navigate('Moments', { from: 'Discover' })}>
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>朋友圈</Text>

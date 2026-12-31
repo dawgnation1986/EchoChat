@@ -40,14 +40,29 @@ function api_user_profile(int $id): void
     ];
 
     $isFollowing = false;
+    $isFriend = false;
     if ($viewerId > 0 && $viewerId !== $id) {
         $isFollowing = social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$viewerId, $id]) > 0;
+        // 好友判定：双向关注，或存在已接受的好友申请
+        $mutual = $isFollowing && social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$id, $viewerId]) > 0;
+        if ($mutual) {
+            $isFriend = true;
+        } else {
+            try {
+                $stmt = db()->prepare('SELECT COUNT(*) AS c FROM friend_requests WHERE status = 1 AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))');
+                $stmt->execute([$viewerId, $id, $id, $viewerId]);
+                $isFriend = (int)($stmt->fetch()['c'] ?? 0) > 0;
+            } catch (Throwable $e) {
+                $isFriend = false;
+            }
+        }
     }
 
     json_ok([
         'user' => $brief,
         'stats' => $stats,
         'is_following' => $isFollowing,
+        'is_friend' => $isFriend,
         'is_self' => $viewerId === $id,
     ]);
 }
@@ -66,7 +81,21 @@ function api_user_search(): void
          ORDER BY heat DESC, id DESC LIMIT 20'
     );
     $stmt->execute([$id, $like, $like]);
-    json_ok(['list' => array_map(fn($row) => user_brief($row), $stmt->fetchAll())]);
+    $viewer = current_user();
+    $viewerId = (int)($viewer['id'] ?? 0);
+    $out = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $item = user_brief($row);
+        $rid = (int)$row['id'];
+        $isFriend = false;
+        if ($viewerId > 0 && $viewerId !== $rid) {
+            $isFriend = social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$viewerId, $rid]) > 0
+                && social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$rid, $viewerId]) > 0;
+        }
+        $item['is_friend'] = $isFriend;
+        $out[] = $item;
+    }
+    json_ok(['list' => $out]);
 }
 
 function api_user_follow(int $id): void

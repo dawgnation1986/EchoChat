@@ -416,6 +416,7 @@ export type User = {
   favorite_count?: number;
   rank?: number;
   unread?: number;
+  is_friend?: boolean;
 };
 
 export type Stats = {
@@ -1342,7 +1343,7 @@ export const Api = {
   readServiceSession: (id: number) => request(`/service/session/${id}/read`, { method: 'POST' }),
 
   userProfile: (id: number) =>
-    request<{ user: User; stats: Record<string, number>; is_following: boolean; is_self: boolean }>(
+    request<{ user: User; stats: Record<string, number>; is_following: boolean; is_friend?: boolean; is_self: boolean }>(
       `/users/${id}/profile`,
     ),
 
