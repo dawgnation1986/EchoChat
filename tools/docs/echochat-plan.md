@@ -47,6 +47,6 @@
 
 ## 5. 约定
 
-- 产物只放 D 盘（开发目录 `D:/Echox_Quan/ZXChat` / 已推 GitHub `dawgnation1986/EchoChat`）；凭据不进仓库；
+- 产物只放 D 盘（开发目录 `D:/Echox_Quan/EchoChat` / 已推 GitHub `dawgnation1986/EchoChat`）；凭据不进仓库；
 - 参考 `wechat-clone-v2` 仅取交互/页面结构，代码与素材自制或复用 Echox 现有资产；
 - 所有新功能同步更新本文件与 `docs/project-handover.md`。

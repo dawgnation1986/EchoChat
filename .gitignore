@@ -54,3 +54,6 @@ backend/ws/ws-secret.txt
 backend/web.html
 backend/web.html.gz
 app/dist-web/
+
+# EchoChat deliverables (generated)
+/deliverables/
