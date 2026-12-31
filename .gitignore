@@ -1,0 +1,51 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+Thumbs.db
+
+# local secrets (never commit)
+.secrets/
+
+# local database instance / runtime data
+.mysql/
+.cache/
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+backend/storage/mail.log
+backend/storage/logs/
+
+# reference snapshots (not part of the project)
+_ref/
+_ref_*.html
+
+# local toolchain (composer.phar etc.)
+.tools/
+
+# Expo prebuild 生成的原生工程（CI 里重新生成）
+app/android/
+app/ios/
+
+# Expo Web 导出与单文件产物（用 scripts/build-web.ps1 重新生成）
+app/dist-web/
+backend/web.html
+
+# admin panel runtime
+backend/admin/.env
+backend/admin/vendor/
+backend/admin/storage/*.key
+backend/admin/storage/logs/*.log
+backend/admin/storage/framework/cache/data/*
+backend/admin/storage/framework/sessions/*
+backend/admin/storage/framework/views/*
+backend/admin/bootstrap/cache/*.php
+backend/admin/public/releases/*.apk
+backend/web.html.gz
+.workbuddy/
+
+# 模块工坊：个人项目与编译产物不入库（Monaco 编辑器资源 vendor 需要入库，保证离线可用）
+plugin-studio/projects/
+plugin-studio/dist/
+backend/ws/ws-secret.txt
