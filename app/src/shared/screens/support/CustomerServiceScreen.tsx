@@ -201,7 +201,7 @@ export function CustomerServiceScreen() {
     : '待发货';
   const quickQuestions = order
     ? ['我的订单什么时候发货？', '能帮我查一下物流到哪了吗？', '收到的商品有问题，怎么处理？']
-    : ['怎么兑换商城里的商品？', '回生点怎么充值？', '遇到问题怎么联系你们？'];
+    : ['怎么充值余额？', '红包和礼物怎么使用？', '遇到问题怎么联系你们？'];
 
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
@@ -292,7 +292,7 @@ export function CustomerServiceScreen() {
                     <Text style={[styles.orderAmount, { color: t.accent }]}>
                       {order.price_currency === 'balance'
                         ? `￥${Number(order.amount_balance ?? 0).toFixed(2)}`
-                        : `${formatCount(order.amount)} 回生点`}
+                        : `￥${Number(order.amount ?? 0).toFixed(2)}`}
                     </Text>
                   </View>
                 </View>

@@ -149,19 +149,9 @@ export function EditProfileScreen() {
             <Text style={styles.avatarTip}>点击头像更换</Text>
             <View style={styles.coinRow}>
               <View style={styles.coinChip}>
-                <Ionicons name="cash-outline" size={13} color={colors.blueDark} />
-                <Text style={styles.coinChipText}>{user.coin} 回生点</Text>
+                <Ionicons name="wallet-outline" size={13} color={colors.blueDark} />
+                <Text style={styles.coinChipText}>余额 ￥{Number(user.balance ?? 0).toFixed(2)}</Text>
               </View>
-              <View style={styles.coinChip}>
-                <Ionicons name="flame-outline" size={13} color="#f97316" />
-                <Text style={[styles.coinChipText, { color: '#c2410c' }]}>{user.heat} 热度</Text>
-              </View>
-              {user.vip_level > 0 ? (
-                <View style={[styles.coinChip, { backgroundColor: '#fff7ed' }]}>
-                  <Ionicons name="diamond-outline" size={13} color="#d97706" />
-                  <Text style={[styles.coinChipText, { color: '#b45309' }]}>{user.vip_label}</Text>
-                </View>
-              ) : null}
             </View>
           </View>
         </FadeIn>

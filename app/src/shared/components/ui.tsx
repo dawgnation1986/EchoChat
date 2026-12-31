@@ -645,7 +645,7 @@ export function SourceCard({
               <Text style={[styles.priceTagText, { color: colors.white }]}>
                 {item.price_currency === 'balance'
                   ? `￥${Number(item.price_balance ?? 0).toFixed(2)}`
-                  : `${item.price} 回生点`}
+                  : `￥${Number(item.price ?? 0).toFixed(2)}`}
               </Text>
             </View>
           ) : (

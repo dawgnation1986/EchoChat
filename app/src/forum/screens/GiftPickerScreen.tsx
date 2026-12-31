@@ -97,10 +97,6 @@ export function GiftPickerScreen() {
                 <Ionicons name="wallet-outline" size={12} color="#1d4ed8" />
                 <Text style={styles.coinText}>￥{Number(user.balance ?? 0).toFixed(2)}</Text>
               </View>
-              <View style={styles.coinChip}>
-                <Ionicons name="logo-bitcoin" size={12} color="#b45309" />
-                <Text style={styles.coinText}>{user.coin ?? 0}</Text>
-              </View>
             </View>
           ) : undefined
         }

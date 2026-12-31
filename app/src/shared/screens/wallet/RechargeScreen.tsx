@@ -54,7 +54,7 @@ export function RechargeScreen() {
   const [packageId, setPackageId] = useState(0);
   const [custom, setCustom] = useState('');
   const [payMethod, setPayMethod] = useState('');
-  const [creditType, setCreditType] = useState<'coin' | 'balance'>('coin');
+  const [creditType, setCreditType] = useState<'coin' | 'balance'>('balance');
   const [submitting, setSubmitting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [result, setResult] = useState<RechargeOrder | null>(null);
@@ -161,7 +161,7 @@ export function RechargeScreen() {
             if (data.order.status !== 0) {
               setResult(data.order);
               if (data.order.status === 1) {
-                toast.show(`充值成功，回生点 +${data.order.total_coin}`);
+                toast.show('充值成功，余额已到账');
               }
               return data.order;
             }
@@ -202,7 +202,7 @@ export function RechargeScreen() {
       setResult(data.order);
       await syncOrders().catch(() => undefined);
       if (data.order.status === 1) {
-        toast.show(`充值成功，回生点 +${data.order.total_coin}`);
+        toast.show('充值成功，余额已到账');
         return;
       }
       if (data.pay_url) {
@@ -241,7 +241,7 @@ export function RechargeScreen() {
       setOrders((prev) => prev.map((item) => (item.order_no === order.order_no ? data.order : item)));
       if (user) applyUser({ ...user, coin: data.coin });
       if (data.order.status === 1) {
-        toast.show(`充值成功，回生点 +${data.order.total_coin}`);
+        toast.show('充值成功，余额已到账');
       } else if (data.order.status === 0) {
         toast.show('暂未收到支付结果，请稍后再试');
       }
@@ -268,14 +268,9 @@ export function RechargeScreen() {
   return (
     <View style={[styles.root, { backgroundColor: t.bg }]}>
       <TopBar
-        title="充值回生点"
-        subtitle="回生点可用于兑换商品、打赏与发红包"
+        title="充值余额"
+        subtitle="充值后余额实时到账，可用于发红包、送礼物等"
         onBack={() => navigation.goBack()}
-        right={
-          <Press onPress={() => navigation.navigate('Coin')} hitSlop={8}>
-            <Text style={[styles.topAction, { color: t.accent }]}>明细</Text>
-          </Press>
-        }
       />
 
       <ScrollView
@@ -303,7 +298,7 @@ export function RechargeScreen() {
           <Empty
             icon="time-outline"
             title="充值通道维护中"
-            desc="管理员暂时关闭了充值，可以先签到或联系客服处理"
+            desc="管理员暂时关闭了充值，可以联系客服处理"
             actionLabel="联系客服"
             onAction={() => navigation.navigate('CustomerService')}
           />
@@ -331,7 +326,7 @@ export function RechargeScreen() {
                   {balanceVisible ? `￥${Number(user?.balance ?? 0).toFixed(2)}` : '￥••••'}
                 </Text>
                 <Text style={styles.heroHint}>
-                  回生点 {formatCount(user?.coin ?? 0)} · 1 元 = {ratio} 回生点
+                  余额可用于发红包、送礼物等站内消费
                 </Text>
               </LinearGradient>
             </FadeIn>
@@ -412,7 +407,6 @@ export function RechargeScreen() {
                 <Text style={[styles.sectionTitle, { color: t.text }]}>充值到</Text>
                 <View style={[styles.typeSwitch, { backgroundColor: t.sunken, borderRadius: t.radius.control }]}>
                   {([
-                    { key: 'coin' as const, label: '回生点' },
                     { key: 'balance' as const, label: '现金余额' },
                   ]).map((item) => {
                     const on = creditType === item.key;
@@ -436,7 +430,7 @@ export function RechargeScreen() {
                 {packages.length === 0 ? (
                   <View style={[styles.noteCard, cardChrome]}>
                     <Text style={[styles.noteText, { color: t.muted }]}>
-                      暂时没有{creditType === 'balance' ? '余额' : '回生点'}套餐，可直接在下方输入金额。
+                      暂时没有余额套餐，可直接在下方输入金额。
                     </Text>
                   </View>
                 ) : (
@@ -524,8 +518,8 @@ export function RechargeScreen() {
                         ? `到账 ￥${customAmount.toFixed(2)} 余额`
                         : '余额可用于购买按余额定价的内容'
                       : customAmount > 0
-                        ? `可得约 ${Math.floor(customAmount * ratio)} 回生点`
-                        : '输入金额后按 1 元 = ' + ratio + ' 回生点换算'}
+                        ? `到账 ￥${customAmount.toFixed(2)} 余额`
+                        : '输入金额后按 1 元 = 1 元余额到账'}
                 </Text>
               </View>
             </FadeIn>
@@ -670,7 +664,7 @@ export function RechargeScreen() {
                 {previewCoin > 0
                   ? creditType === 'balance'
                     ? `到账 ￥${previewCoin.toFixed(2)}`
-                    : `到账 ${formatCount(previewCoin)} 回生点`
+                    : `到账 ￥${previewCoin.toFixed(2)}`
                   : '选择套餐或输入金额'}
               </Text>
             </View>
@@ -712,7 +706,7 @@ export function RechargeScreen() {
               {result?.status === 1
                 ? result.credit_type === 'balance'
                   ? `余额 +￥${result.balance_amount}，已到账`
-                  : `回生点 +${result?.total_coin}，已到账`
+                  : `余额已到账`
                 : result?.status === 2
                   ? '订单已关闭，可返回重新发起充值'
                   : result?.status === 3

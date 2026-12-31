@@ -10,7 +10,6 @@ import { Goods, NoticeItem } from './lib/api';
 import { AddressEditScreen } from './screens/account/AddressEditScreen';
 import { AddressesScreen } from './screens/account/AddressesScreen';
 import { ChatScreen } from '../forum/screens/ChatScreen';
-import { CoinScreen } from './screens/wallet/CoinScreen';
 import { CustomerServiceScreen } from './screens/support/CustomerServiceScreen';
 import { ServiceSessionsScreen } from './screens/support/ServiceSessionsScreen';
 import { DebugScreen } from './screens/system/DebugScreen';
@@ -31,6 +30,7 @@ import { SecurityScreen } from './screens/account/SecurityScreen';
 import { StorageScreen } from './screens/account/StorageScreen';
 import { StorageAppDataScreen } from './screens/account/StorageAppDataScreen';
 import { QrScanScreen } from './screens/QrScanScreen';
+import { QrCardScreen } from './screens/QrCardScreen';
 import { GroupListScreen } from '../forum/screens/groups/GroupListScreen';
 import { CreateGroupScreen } from '../forum/screens/groups/CreateGroupScreen';
 import { GroupChatScreen } from '../forum/screens/groups/GroupChatScreen';
@@ -58,7 +58,6 @@ export type RootStackParamList = {
   Register: undefined;
   CustomerService: { orderId?: number; sessionId?: number } | undefined;
   ServiceSessions: undefined;
-  Coin: undefined;
   Recharge: undefined;
   PayCheckout: { url: string; orderNo?: string; subject?: string };
   Addresses: undefined;
@@ -81,6 +80,7 @@ export type RootStackParamList = {
   Legal: { doc?: 'about' | 'terms' | 'privacy' } | undefined;
   Debug: undefined;
   QrScan: undefined;
+  QrCard: undefined;
   ChatGroups: undefined;
   CreateGroup: undefined;
   GroupChat: { id: number };
@@ -221,7 +221,6 @@ export function AppNavigator() {
         <Stack.Screen name="Register" component={withFeature('auth.register', RegisterScreen)} />
         <Stack.Screen name="CustomerService" component={withFeature('support.service', CustomerServiceScreen)} />
         <Stack.Screen name="ServiceSessions" component={withFeature('support.service_sessions', ServiceSessionsScreen)} />
-        <Stack.Screen name="Coin" component={withFeature('wallet.coin', CoinScreen)} />
         <Stack.Screen name="Recharge" component={withFeature('wallet.recharge', RechargeScreen)} />
         <Stack.Screen name="PayCheckout" component={withFeature('wallet.recharge', PayCheckoutScreen)} />
         <Stack.Screen name="Addresses" component={AddressesScreen} />
@@ -248,6 +247,7 @@ export function AppNavigator() {
         <Stack.Screen name="Legal" component={LegalScreen} />
         <Stack.Screen name="Debug" component={DebugScreen} />
         <Stack.Screen name="QrScan" component={QrScanScreen} options={{ animation: 'fade_from_bottom' }} />
+        <Stack.Screen name="QrCard" component={QrCardScreen} />
         <Stack.Screen name="ChatGroups" component={GroupListScreen} />
         <Stack.Screen name="CreateGroup" component={CreateGroupScreen} />
         <Stack.Screen name="GroupChat" component={GroupChatScreen} />

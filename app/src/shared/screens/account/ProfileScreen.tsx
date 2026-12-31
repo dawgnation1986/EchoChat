@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,9 +9,6 @@ import { Api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { RootStackParamList } from '../../navigation';
 import { Avatar, Backdrop, Press, useToast } from '../../components/ui';
-import { LevelBadge } from '../../components/level-badge';
-import { ShareQrModal } from '../../components/share-qr';
-import { userQr } from '../../lib/qr';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -30,7 +27,6 @@ export function ProfileScreen() {
   const navigation = useNavigation<Nav>();
   const toast = useToast();
   const { user, applyUser } = useAuth();
-  const [qrOpen, setQrOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -59,12 +55,11 @@ export function ProfileScreen() {
   const grid: { key: string; label: string; icon: IconName; color: string; go: () => void }[] = [
     { key: 'favorites', label: '收藏', icon: 'star-outline', color: '#F59E0B', go: () => toast.show('收藏功能即将上线') },
     { key: 'moments', label: '朋友圈', icon: 'images-outline', color: '#2782D7', go: () => toast.show('朋友圈即将上线，敬请期待') },
-    { key: 'cards', label: '卡包', icon: 'card-outline', color: '#07C160', go: () => requireLogin(() => navigation.navigate('Coin')) },
+    { key: 'cards', label: '卡包', icon: 'card-outline', color: '#07C160', go: () => requireLogin(() => navigation.navigate('Recharge')) },
     { key: 'emoji', label: '表情', icon: 'happy-outline', color: '#F97316', go: () => toast.show('表情商店即将上线') },
   ];
 
   const rows: { key: string; label: string; icon: IconName; color: string; sub?: string; go: () => void }[] = [
-    { key: 'coin', label: '回生点', icon: 'diamond-outline', color: '#7C3AED', sub: user ? `${user.coin ?? 0} 点` : undefined, go: () => requireLogin(() => navigation.navigate('Coin')) },
     { key: 'profile', label: '个人资料', icon: 'person-outline', color: '#2782D7', go: () => requireLogin(() => navigation.navigate('EditProfile')) },
     { key: 'address', label: '收货地址', icon: 'location-outline', color: '#F97316', go: () => requireLogin(() => navigation.navigate('Addresses')) },
   ];
@@ -94,13 +89,12 @@ export function ProfileScreen() {
                   <Text style={styles.uid} numberOfLines={1}>
                     EchoChat ID: {user.username}
                   </Text>
-                  {user.level !== undefined ? <LevelBadge level={user.level} size="sm" /> : null}
                 </View>
                 <Text style={styles.bio} numberOfLines={1}>
                   {user.bio || '还没有填写个性签名'}
                 </Text>
               </View>
-              <Press onPress={() => setQrOpen(true)} hitSlop={10} style={styles.qrBtn} accessibilityLabel="我的二维码">
+              <Press onPress={() => navigation.navigate('QrCard')} hitSlop={10} style={styles.qrBtn} accessibilityLabel="我的二维码">
                 <Ionicons name="qr-code-outline" size={19} color="#555555" />
                 <Ionicons name="chevron-forward" size={16} color="#C7C7CC" />
               </Press>
@@ -209,17 +203,6 @@ export function ProfileScreen() {
         <Text style={styles.foot}>EchoChat · 简洁的即时聊天</Text>
       </ScrollView>
 
-      {user ? (
-        <ShareQrModal
-          visible={qrOpen}
-          onClose={() => setQrOpen(false)}
-          qrValue={userQr(user.id)}
-          name={user.nickname || user.username}
-          sub={`@${user.username} · ID ${user.id}`}
-          avatar={user.avatar}
-          tip="扫一扫上面的二维码，加我为好友"
-        />
-      ) : null}
     </View>
   );
 }

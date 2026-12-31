@@ -195,7 +195,7 @@ export function RegisterScreen() {
               <Image source={require('../../../../assets/logo-mark.png')} style={styles.logoImage} contentFit="contain" />
             </View>
             <Text style={styles.regTitle}>加入 EchoChat</Text>
-            <Text style={styles.subtitle}>注册即送 100 回生点，用于打赏与商城兑换</Text>
+            <Text style={styles.subtitle}>注册后即可开始聊天，和好友随时保持联系</Text>
           </FadeIn>
 
           <FadeIn delay={70}>
@@ -214,7 +214,7 @@ export function RegisterScreen() {
                 label="邀请码（选填）"
                 value={invite}
                 onChangeText={setInvite}
-                placeholder="填好友邀请码，双方都得回生点"
+                placeholder="填写好友邀请码（选填）"
                 maxLength={12}
               />
               <Field

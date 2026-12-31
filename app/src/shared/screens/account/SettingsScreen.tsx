@@ -263,7 +263,7 @@ export function SettingsScreen() {
             <View style={styles.sectionHead}>
               <Text style={[styles.sectionTitle, { color: t.muted }]}>通用</Text>
             </View>
-            <Row icon="wallet-outline" label="充值与余额" sub="余额、回生点与充值" onPress={() => navigation.navigate('Recharge')} />
+            <Row icon="wallet-outline" label="余额与充值" sub="余额与充值记录" onPress={() => navigation.navigate('Recharge')} />
             <Row icon="location-outline" label="收货地址" sub="礼物收货地址管理" onPress={() => navigation.navigate('Addresses')} />
             <Row icon="headset-outline" label="联系客服" onPress={() => navigation.navigate('ServiceSessions')} />
             <Row

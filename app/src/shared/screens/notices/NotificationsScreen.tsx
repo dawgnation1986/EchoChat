@@ -212,7 +212,6 @@ export function NotificationsScreen() {
     try {
       const data = await Api.claimNotification(item ? item.id : undefined);
       const parts: string[] = [];
-      if (data.coin > 0) parts.push(`回生点 +${data.coin}`);
       if (Number(data.balance) > 0) parts.push(`余额 +￥${data.balance}`);
       if (data.coupons > 0) parts.push(`优惠券 x${data.coupons}`);
       toast.show(parts.length ? `领取成功：${parts.join('，')}` : '没有可领取的内容');

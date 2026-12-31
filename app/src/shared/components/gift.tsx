@@ -8,7 +8,7 @@ import type { GiftInfo } from '../lib/api';
 export function giftPriceText(gift: Pick<GiftInfo, 'price' | 'price_currency' | 'price_balance'>): string {
   return gift.price_currency === 'balance'
     ? `￥${Number(gift.price_balance ?? 0).toFixed(2)}`
-    : `${gift.price} 回生点`;
+    : `￥${Number(gift.price_balance ?? gift.price ?? 0).toFixed(2)}`;
 }
 
 export function giftStatusText(gift: GiftInfo): string {
