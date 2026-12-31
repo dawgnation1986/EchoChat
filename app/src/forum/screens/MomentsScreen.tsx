@@ -72,7 +72,7 @@ export function MomentsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [cover, setCover] = useState('');
   const [pull, setPull] = useState(0);
-  const [coverPreview, setCoverPreview] = useState(false);
+  const [viewer, setViewer] = useState('');
   const [videoPreview, setVideoPreview] = useState('');
   const [changingCover, setChangingCover] = useState(false);
 
@@ -316,7 +316,7 @@ export function MomentsScreen() {
           ) : (
             <View style={styles.coverCircle} />
           )}
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => cover && setCoverPreview(true)} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => (cover ? setViewer(cover) : changeCover())} />
           <View style={[styles.navRow, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
             <Press onPress={() => navigation.goBack()} hitSlop={10}>
               <Ionicons name="chevron-back" size={25} color="#FFFFFF" />
@@ -409,12 +409,13 @@ export function MomentsScreen() {
                 {item.images.length > 0 ? (
                   <View style={styles.imgGrid}>
                     {item.images.map((uri) => (
-                      <Image
-                        key={uri}
-                        source={{ uri }}
-                        style={{ width: imgSize, height: imgSize, borderRadius: 4, marginBottom: 5 }}
-                        contentFit="cover"
-                      />
+                      <Press key={uri} onPress={() => setViewer(uri)}>
+                        <Image
+                          source={{ uri }}
+                          style={{ width: imgSize, height: imgSize, borderRadius: 4, marginBottom: 5 }}
+                          contentFit="cover"
+                        />
+                      </Press>
                     ))}
                   </View>
                 ) : null}
@@ -615,12 +616,12 @@ export function MomentsScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* 封面全屏预览 */}
-      <Modal visible={coverPreview} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setCoverPreview(false)}>
+      {/* 图片/封面全屏预览 */}
+      <Modal visible={!!viewer} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setViewer('')}>
         <View style={styles.fullRoot}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setCoverPreview(false)} />
-          {cover ? <Image source={{ uri: cover }} style={{ width: '100%', height: '100%' }} contentFit="contain" /> : null}
-          <Press onPress={() => setCoverPreview(false)} style={[styles.fullClose, { top: insets.top + 12 }]} hitSlop={10}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setViewer('')} />
+          {viewer ? <Image source={{ uri: viewer }} style={{ width: '100%', height: '100%' }} contentFit="contain" /> : null}
+          <Press onPress={() => setViewer('')} style={[styles.fullClose, { top: insets.top + 12 }]} hitSlop={10}>
             <Ionicons name="close" size={26} color="#FFFFFF" />
           </Press>
         </View>
@@ -659,7 +660,7 @@ const styles = StyleSheet.create({
   coverCircle: { position: 'absolute', right: -70, top: -90, width: 240, height: 240, borderRadius: 120, backgroundColor: 'rgba(255,255,255,0.10)' },
   navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, height: 48 },
   navTitle: { fontSize: 17, fontWeight: '600', color: '#FFFFFF' },
-  coverBtn: { position: 'absolute', right: 12, bottom: 10 },
+  coverBtn: { position: 'absolute', right: 12, bottom: 44, zIndex: 5, elevation: 5 },
   coverBtnInner: {
     flexDirection: 'row',
     alignItems: 'center',
