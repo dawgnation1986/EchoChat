@@ -10,6 +10,7 @@ import { useAuth } from '../../../shared/lib/auth';
 import { Avatar, Backdrop, Empty, Loader, Press, TopBar, useToast } from '../../../shared/components/ui';
 import { RootStackParamList } from '../../../shared/navigation';
 import { timeAgo } from '../../../shared/lib/utils';
+import { refreshBadges } from '../../../shared/lib/badges';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -35,6 +36,7 @@ export function NewFriendsScreen() {
     try {
       const data = await Api.friendRequests();
       setList(data.list || []);
+      refreshBadges(user?.id).catch(() => undefined);
     } catch (error) {
       if (!silent) toast.show(error instanceof ApiError ? error.message : '加载好友申请失败');
     } finally {

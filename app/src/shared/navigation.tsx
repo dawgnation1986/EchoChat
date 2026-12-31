@@ -57,6 +57,7 @@ import { colors, shadow } from './theme/theme';
 import { useTheme } from './theme/theme-mode';
 import { Press } from './components/ui';
 import { withFeature } from './components/FeatureGate';
+import { useBadges } from './lib/badges';
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
@@ -153,6 +154,7 @@ function TabIcon({
 function TabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { t } = useTheme();
+  const badges = useBadges();
   const order: (keyof TabParamList)[] = ['Messages', 'Contacts', 'Discover', 'Profile'];
 
   const go = (name: keyof TabParamList, routeIndex: number, focused: boolean) => {
@@ -178,9 +180,17 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
         const routeIndex = state.routes.findIndex((route) => route.name === name);
         const focused = state.index === routeIndex;
         const meta = tabMeta[name];
+        const badgeCount = name === 'Messages' ? badges.messages : name === 'Contacts' ? badges.contacts : 0;
         return (
           <Press key={name} onPress={() => go(name, routeIndex, focused)} style={styles.tabItem}>
-            <TabIcon name={focused ? meta.active : meta.icon} color={focused ? '#07C160' : '#7A7A7A'} focused={focused} />
+            <View style={{ position: 'relative' }}>
+              <TabIcon name={focused ? meta.active : meta.icon} color={focused ? '#07C160' : '#7A7A7A'} focused={focused} />
+              {badgeCount > 0 ? (
+                <View style={styles.tabBadge}>
+                  <Text style={styles.tabBadgeText}>{badgeCount > 99 ? '99+' : badgeCount}</Text>
+                </View>
+              ) : null}
+            </View>
             <Text style={[styles.tabLabel, { color: focused ? '#07C160' : '#7A7A7A' }, focused && styles.tabLabelActive]}>
               {meta.label}
             </Text>
@@ -293,4 +303,19 @@ const styles = StyleSheet.create({
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 2, paddingBottom: 2 },
   tabLabel: { fontSize: 11, fontWeight: '500', color: '#7A7A7A' },
   tabLabelActive: { fontWeight: '600' },
+  tabBadge: {
+    position: 'absolute',
+    top: -5,
+    right: -16,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 8.5,
+    backgroundColor: '#FA5151',
+    borderWidth: 1.5,
+    borderColor: '#F7F7F7',
+    paddingHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700', lineHeight: 12 },
 });

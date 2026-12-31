@@ -178,13 +178,20 @@ export function DMScreen() {
               return (
                 <View key={item.id} style={[styles.row, mine && styles.rowMine]}>
                   {!mine ? (
-                    <Avatar uri={other?.avatar} name={other?.nickname} size={34} />
+                    <Press onPress={() => navigation.navigate('UserProfile', { id })} hitSlop={6} accessibilityLabel="查看主页">
+                      <Avatar uri={other?.avatar} name={other?.nickname} size={34} />
+                    </Press>
                   ) : null}
                   <View style={{ maxWidth: '76%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <View style={[styles.metaRow, mine && { flexDirection: 'row-reverse' }]}>
-                      <Text style={[styles.metaName, { color: t.muted }]}>
-                        {mine ? '我' : nickname}
-                      </Text>
+                      <Press
+                        onPress={() => (mine ? navigation.navigate('UserProfile', { id: user.id }) : navigation.navigate('UserProfile', { id }))}
+                        hitSlop={6}
+                      >
+                        <Text style={[styles.metaName, { color: mine ? t.muted : '#576B95' }]}>
+                          {mine ? '我' : nickname}
+                        </Text>
+                      </Press>
                       <UserBadges user={mine ? user : other} />
                       <Text style={[styles.metaTime, { color: t.faint }]}>{timeAgo(item.created_at)}</Text>
                     </View>
@@ -231,7 +238,11 @@ export function DMScreen() {
                       </View>
                     )}
                   </View>
-                  {mine ? <Avatar uri={user.avatar} name={user.nickname} size={34} /> : null}
+                  {mine ? (
+                    <Press onPress={() => navigation.navigate('UserProfile', { id: user.id })} hitSlop={6}>
+                      <Avatar uri={user.avatar} name={user.nickname} size={34} />
+                    </Press>
+                  ) : null}
                 </View>
               );
             })}

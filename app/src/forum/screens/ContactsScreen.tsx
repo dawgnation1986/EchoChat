@@ -9,6 +9,7 @@ import { User } from '../../shared/lib/api';
 import { useAuth } from '../../shared/lib/auth';
 import { loadContacts } from '../../shared/lib/contacts';
 import { addRealtimeListener } from '../../shared/lib/realtime';
+import { refreshBadges, useBadges } from '../../shared/lib/badges';
 import { Avatar, Backdrop, Empty, Loader, Press } from '../../shared/components/ui';
 import { RootStackParamList } from '../../shared/navigation';
 import { useTheme } from '../../shared/theme/theme-mode';
@@ -31,6 +32,7 @@ export function ContactsScreen() {
   const insets = useSafeAreaInsets();
   const { t } = useTheme();
   const { user } = useAuth();
+  const badges = useBadges();
   const [contacts, setContacts] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,9 +57,10 @@ export function ContactsScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
+      refreshBadges(user?.id).catch(() => undefined);
       const off = addRealtimeListener(() => load());
       return () => off();
-    }, [load]),
+    }, [load, user?.id]),
   );
 
   const onRefresh = async () => {
@@ -72,8 +75,8 @@ export function ContactsScreen() {
     return contacts.filter((u) => `${u.nickname || ''} ${u.username || ''} ${u.id}`.toLowerCase().includes(kw));
   }, [contacts, keyword]);
 
-  const entries: { key: string; label: string; icon: IconName; bg: string; go: () => void }[] = [
-    { key: 'add', label: '新的朋友', icon: 'person-add', bg: '#FA9D3B', go: () => navigation.navigate('NewFriends') },
+  const entries: { key: string; label: string; icon: IconName; bg: string; go: () => void; badge?: number }[] = [
+    { key: 'add', label: '新的朋友', icon: 'person-add', bg: '#FA9D3B', go: () => navigation.navigate('NewFriends'), badge: badges.contacts },
     { key: 'groups', label: '群聊', icon: 'people', bg: '#07C160', go: () => navigation.navigate('ChatGroups') },
     { key: 'public', label: '公共聊天室', icon: 'chatbubbles', bg: '#10AEFF', go: () => navigation.navigate('Chat') },
     { key: 'scan', label: '扫一扫', icon: 'scan', bg: '#2782D7', go: () => navigation.navigate('QrScan') },
@@ -140,6 +143,12 @@ export function ContactsScreen() {
                     ]}
                   >
                     <Text style={styles.entryLabel}>{item.label}</Text>
+                    {item.badge && item.badge > 0 ? (
+                      <View style={styles.entryBadge}>
+                        <Text style={styles.entryBadgeText}>{item.badge > 99 ? '99+' : item.badge}</Text>
+                      </View>
+                    ) : null}
+                    <Ionicons name="chevron-forward" size={17} color="#C7C7CC" />
                   </View>
                 </View>
               </Press>
@@ -211,7 +220,18 @@ const styles = StyleSheet.create({
   entryRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: WX.white },
   entryIcon: { width: 38, height: 38, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   entryBody: { flex: 1, flexDirection: 'row', alignItems: 'center', marginLeft: 12, paddingRight: 14, height: 56 },
-  entryLabel: { fontSize: 16.5, color: WX.text },
+  entryLabel: { fontSize: 16.5, color: WX.text, flex: 1 },
+  entryBadge: {
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#FA5151',
+    paddingHorizontal: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
+  },
+  entryBadgeText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '700' },
   gap: { height: 8, backgroundColor: WX.bg },
   sectionLabel: { fontSize: 12.5, color: WX.sub, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   contactRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: WX.white },
