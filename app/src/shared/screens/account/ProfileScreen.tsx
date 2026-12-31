@@ -8,8 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { RootStackParamList } from '../../navigation';
-import { useTheme } from '../../theme/theme-mode';
-import { Avatar, Backdrop, FadeIn, Press } from '../../components/ui';
+import { Avatar, Backdrop, Press, useToast } from '../../components/ui';
 import { LevelBadge } from '../../components/level-badge';
 import { ShareQrModal } from '../../components/share-qr';
 import { userQr } from '../../lib/qr';
@@ -17,13 +16,20 @@ import { userQr } from '../../lib/qr';
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** 我（微信风）：个人信息卡 + 钱包 / 资料 / 设置等常用入口 */
+const WX = {
+  text: '#111111',
+  sub: '#999999',
+  line: '#E5E5E5',
+  bg: '#EDEDED',
+  white: '#FFFFFF',
+};
+
+/** 我（按 wechat-clone-v2 的微信布局）：白色大头像头部 + 服务入口 + 四宫格 + 设置分组 */
 export function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<Nav>();
-  const { user, applyUser, banned } = useAuth();
-  const { t } = useTheme();
-  const soft = t.mode === 'soft';
+  const toast = useToast();
+  const { user, applyUser } = useAuth();
   const [qrOpen, setQrOpen] = useState(false);
 
   useFocusEffect(
@@ -42,102 +48,165 @@ export function ProfileScreen() {
     }, [user?.id, applyUser]),
   );
 
-  const cardChrome = {
-    backgroundColor: t.card,
-    borderRadius: t.radius.card,
-    borderWidth: soft ? 0 : StyleSheet.hairlineWidth,
-    borderColor: t.line,
+  const requireLogin = (fn: () => void) => {
+    if (!user) {
+      navigation.navigate('Login');
+      return;
+    }
+    fn();
   };
 
-  const items: { key: string; label: string; icon: IconName; bg: string; sub?: string; go: () => void }[] = user
-    ? [
-        { key: 'wallet', label: '钱包', icon: 'wallet', bg: '#07c160', sub: `余额 ￥${Number(user.balance ?? 0).toFixed(2)}`, go: () => navigation.navigate('Recharge') },
-        { key: 'coin', label: '回生点', icon: 'diamond', bg: '#7c3aed', sub: `${user.coin ?? 0} 点`, go: () => navigation.navigate('Coin') },
-        { key: 'profile', label: '个人资料', icon: 'person', bg: '#2563eb', go: () => navigation.navigate('EditProfile') },
-        { key: 'address', label: '收货地址', icon: 'location', bg: '#f97316', go: () => navigation.navigate('Addresses') },
-        { key: 'storage', label: '存储空间', icon: 'file-tray-full', bg: '#0891b2', go: () => navigation.navigate('Storage') },
-        { key: 'security', label: '安全中心', icon: 'shield-checkmark', bg: '#059669', go: () => navigation.navigate('Security') },
-        { key: 'feedback', label: '意见反馈', icon: 'chatbox-ellipses', bg: '#ea580c', go: () => navigation.navigate('Feedback') },
-        { key: 'settings', label: '设置', icon: 'settings', bg: '#64748b', go: () => navigation.navigate('Settings') },
-      ]
-    : [
-        { key: 'login', label: '登录 / 注册', icon: 'log-in', bg: '#07c160', go: () => navigation.navigate('Login') },
-        { key: 'feedback', label: '意见反馈', icon: 'chatbox-ellipses', bg: '#ea580c', go: () => navigation.navigate('Feedback') },
-        { key: 'settings', label: '设置', icon: 'settings', bg: '#64748b', go: () => navigation.navigate('Settings') },
-      ];
+  const grid: { key: string; label: string; icon: IconName; color: string; go: () => void }[] = [
+    { key: 'favorites', label: '收藏', icon: 'star-outline', color: '#F59E0B', go: () => toast.show('收藏功能即将上线') },
+    { key: 'moments', label: '朋友圈', icon: 'images-outline', color: '#2782D7', go: () => toast.show('朋友圈即将上线，敬请期待') },
+    { key: 'cards', label: '卡包', icon: 'card-outline', color: '#07C160', go: () => requireLogin(() => navigation.navigate('Coin')) },
+    { key: 'emoji', label: '表情', icon: 'happy-outline', color: '#F97316', go: () => toast.show('表情商店即将上线') },
+  ];
+
+  const rows: { key: string; label: string; icon: IconName; color: string; sub?: string; go: () => void }[] = [
+    { key: 'coin', label: '回生点', icon: 'diamond-outline', color: '#7C3AED', sub: user ? `${user.coin ?? 0} 点` : undefined, go: () => requireLogin(() => navigation.navigate('Coin')) },
+    { key: 'profile', label: '个人资料', icon: 'person-outline', color: '#2782D7', go: () => requireLogin(() => navigation.navigate('EditProfile')) },
+    { key: 'address', label: '收货地址', icon: 'location-outline', color: '#F97316', go: () => requireLogin(() => navigation.navigate('Addresses')) },
+  ];
+
+  const settingRows: { key: string; label: string; icon: IconName; color: string; go: () => void }[] = [
+    { key: 'storage', label: '存储空间', icon: 'file-tray-full-outline', color: '#0891B2', go: () => navigation.navigate('Storage') },
+    { key: 'security', label: '安全中心', icon: 'shield-checkmark-outline', color: '#059669', go: () => requireLogin(() => navigation.navigate('Security')) },
+    { key: 'feedback', label: '意见反馈', icon: 'chatbox-ellipses-outline', color: '#EA580C', go: () => navigation.navigate('Feedback') },
+  ];
 
   return (
-    <View style={[styles.root, { backgroundColor: t.bg }]}>
+    <View style={[styles.root, { backgroundColor: WX.bg }]}>
       <Backdrop />
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 112 }} showsVerticalScrollIndicator={false}>
-        <View style={styles.topRow}>
-          <Text style={[styles.pageTitle, { color: t.text }]}>我</Text>
-          <Press
-            onPress={() => (user ? setQrOpen(true) : navigation.navigate('Login'))}
-            hitSlop={12}
-            accessibilityLabel="我的二维码"
-          >
-            <Ionicons name="qr-code-outline" size={21} color={t.text} />
-          </Press>
-        </View>
-
-        {banned ? (
-          <View style={styles.banBar}>
-            <Ionicons name="ban-outline" size={16} color="#b91c1c" />
-            <Text style={styles.banText}>账号已被封禁，暂时无法聊天与交易。有疑问可在「意见反馈」联系我们。</Text>
-          </View>
-        ) : null}
-
-        <FadeIn>
-          <Press onPress={() => (user ? navigation.navigate('EditProfile') : navigation.navigate('Login'))}>
-            <View style={[styles.profileCard, cardChrome, soft ? t.cardShadow : null]}>
-              <Avatar uri={user?.avatar} name={user?.nickname} size={62} />
-              <View style={{ flex: 1 }}>
-                <View style={styles.nameRow}>
-                  <Text style={[styles.nickname, { color: t.text }]} numberOfLines={1}>
-                    {user ? user.nickname : '未登录'}
-                  </Text>
-                  {user && user.level !== undefined ? <LevelBadge level={user.level} size="sm" /> : null}
-                </View>
-                <Text style={[styles.uid, { color: t.faint }]} numberOfLines={1}>
-                  {user ? `ID ${user.id} · @${user.username}` : '登录后同步消息与联系人'}
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 84 }} showsVerticalScrollIndicator={false}>
+        {/* 头部：白底头像 + 昵称 + ID + 二维码 */}
+        <View style={[styles.head, { paddingTop: insets.top + 24 }]}>
+          {user ? (
+            <>
+              <Press onPress={() => navigation.navigate('EditProfile')}>
+                <Avatar uri={user.avatar} name={user.nickname} size={64} />
+              </Press>
+              <View style={{ flex: 1, marginLeft: 16 }}>
+                <Text style={styles.nickname} numberOfLines={1}>
+                  {user.nickname}
                 </Text>
-                <Text style={[styles.bio, { color: t.muted }]} numberOfLines={2}>
-                  {user ? user.bio || '还没有填写简介' : '欢迎使用 EchoChat'}
+                <View style={styles.idRow}>
+                  <Text style={styles.uid} numberOfLines={1}>
+                    EchoChat ID: {user.username}
+                  </Text>
+                  {user.level !== undefined ? <LevelBadge level={user.level} size="sm" /> : null}
+                </View>
+                <Text style={styles.bio} numberOfLines={1}>
+                  {user.bio || '还没有填写个性签名'}
                 </Text>
               </View>
-              <Ionicons name={user ? 'qr-code-outline' : 'log-in-outline'} size={20} color={t.muted} />
-            </View>
-          </Press>
-        </FadeIn>
+              <Press onPress={() => setQrOpen(true)} hitSlop={10} style={styles.qrBtn} accessibilityLabel="我的二维码">
+                <Ionicons name="qr-code-outline" size={19} color="#555555" />
+                <Ionicons name="chevron-forward" size={16} color="#C7C7CC" />
+              </Press>
+            </>
+          ) : (
+            <Press onPress={() => navigation.navigate('Login')} style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <View style={[styles.avatarPlaceholder]}>
+                <Ionicons name="person" size={34} color="#B2B2B2" />
+              </View>
+              <View style={{ flex: 1, marginLeft: 16 }}>
+                <Text style={styles.loginTitle}>登录 / 注册</Text>
+                <Text style={styles.uid}>登录后同步消息、联系人与钱包</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color="#C7C7CC" />
+            </Press>
+          )}
+        </View>
 
-        <FadeIn delay={50}>
-          <View style={[styles.listCard, cardChrome]}>
-            {items.map((item, index) => (
-              <Press key={item.key} onPress={item.go}>
+        {/* 服务入口 */}
+        <Press onPress={() => requireLogin(() => navigation.navigate('Recharge'))}>
+          <View style={styles.serviceRow}>
+            <View style={[styles.iconWrap, { backgroundColor: '#07C16016' }]}>
+              <Ionicons name="wallet" size={21} color="#07C160" />
+            </View>
+            <View style={styles.serviceBody}>
+              <Text style={styles.rowLabel}>服务</Text>
+              {user ? <Text style={styles.rowSub}>余额 ￥{Number(user.balance ?? 0).toFixed(2)}</Text> : null}
+              <Ionicons name="chevron-forward" size={17} color="#C7C7CC" />
+            </View>
+          </View>
+        </Press>
+
+        {/* 四宫格 */}
+        <View style={styles.grid}>
+          {grid.map((item) => (
+            <Press key={item.key} onPress={item.go} style={styles.gridItem}>
+              <View style={[styles.gridIcon, { backgroundColor: `${item.color}14` }]}>
+                <Ionicons name={item.icon} size={24} color={item.color} />
+              </View>
+              <Text style={styles.gridLabel}>{item.label}</Text>
+            </Press>
+          ))}
+        </View>
+
+        <View style={styles.gap} />
+
+        <View style={{ backgroundColor: WX.white }}>
+          {rows.map((row, index) => (
+            <Press key={row.key} onPress={row.go}>
+              <View style={styles.row}>
+                <View style={[styles.iconWrap, { backgroundColor: `${row.color}14` }]}>
+                  <Ionicons name={row.icon} size={21} color={row.color} />
+                </View>
                 <View
                   style={[
-                    styles.row,
-                    index < items.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line },
+                    styles.rowBody,
+                    index < rows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: WX.line },
                   ]}
                 >
-                  <View style={[styles.rowIcon, { backgroundColor: item.bg }]}>
-                    <Ionicons name={item.icon} size={16} color="#fff" />
-                  </View>
-                  <Text style={[styles.rowLabel, { color: t.text }]}>{item.label}</Text>
-                  {item.sub ? (
-                    <Text style={[styles.rowSub, { color: t.muted }]} numberOfLines={1}>
-                      {item.sub}
-                    </Text>
-                  ) : null}
-                  <Ionicons name="chevron-forward" size={16} color={t.faint} />
+                  <Text style={styles.rowLabel}>{row.label}</Text>
+                  {row.sub ? <Text style={styles.rowSub}>{row.sub}</Text> : null}
+                  <Ionicons name="chevron-forward" size={17} color="#C7C7CC" />
                 </View>
-              </Press>
-            ))}
-          </View>
-        </FadeIn>
+              </View>
+            </Press>
+          ))}
+        </View>
 
-        <Text style={[styles.foot, { color: t.faint }]}>EchoChat · 简洁的即时聊天</Text>
+        <View style={styles.gap} />
+
+        <Press onPress={() => navigation.navigate('Settings')}>
+          <View style={styles.row}>
+            <View style={[styles.iconWrap, { backgroundColor: '#64748B14' }]}>
+              <Ionicons name="settings-outline" size={21} color="#64748B" />
+            </View>
+            <View style={styles.rowBody}>
+              <Text style={styles.rowLabel}>设置</Text>
+              <Ionicons name="chevron-forward" size={17} color="#C7C7CC" />
+            </View>
+          </View>
+        </Press>
+
+        <View style={styles.gap} />
+
+        <View style={{ backgroundColor: WX.white }}>
+          {settingRows.map((row, index) => (
+            <Press key={row.key} onPress={row.go}>
+              <View style={styles.row}>
+                <View style={[styles.iconWrap, { backgroundColor: `${row.color}14` }]}>
+                  <Ionicons name={row.icon} size={21} color={row.color} />
+                </View>
+                <View
+                  style={[
+                    styles.rowBody,
+                    index < settingRows.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: WX.line },
+                  ]}
+                >
+                  <Text style={styles.rowLabel}>{row.label}</Text>
+                  <Ionicons name="chevron-forward" size={17} color="#C7C7CC" />
+                </View>
+              </View>
+            </Press>
+          ))}
+        </View>
+
+        <Text style={styles.foot}>EchoChat · 简洁的即时聊天</Text>
       </ScrollView>
 
       {user ? (
@@ -157,35 +226,40 @@ export function ProfileScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topRow: {
+  head: {
+    backgroundColor: WX.white,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 40,
-    marginBottom: 10,
+    paddingHorizontal: 20,
+    paddingBottom: 26,
   },
-  pageTitle: { fontSize: 22, fontWeight: '700' },
-  banBar: {
+  avatarPlaceholder: { width: 64, height: 64, borderRadius: 6, backgroundColor: '#F0F0F0', alignItems: 'center', justifyContent: 'center' },
+  nickname: { fontSize: 22, fontWeight: '600', color: WX.text, marginBottom: 6 },
+  idRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  uid: { fontSize: 14, color: WX.sub },
+  bio: { fontSize: 13, color: WX.sub, marginTop: 5 },
+  loginTitle: { fontSize: 20, fontWeight: '600', color: WX.text, marginBottom: 6 },
+  qrBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 8 },
+  serviceRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: WX.white, marginTop: 10 },
+  serviceBody: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginBottom: 10,
-    padding: 10,
-    borderRadius: 10,
-    backgroundColor: '#fee2e2',
+    marginLeft: 12,
+    paddingRight: 14,
+    height: 54,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: WX.line,
   },
-  banText: { flex: 1, fontSize: 12, color: '#b91c1c', lineHeight: 17 },
-  profileCard: { flexDirection: 'row', alignItems: 'center', gap: 14, marginHorizontal: 12, padding: 16 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  nickname: { fontSize: 18, fontWeight: '700', flexShrink: 1 },
-  uid: { fontSize: 11.5, marginTop: 4 },
-  bio: { fontSize: 12.5, marginTop: 4 },
-  listCard: { marginHorizontal: 12, marginTop: 12, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, height: 52 },
-  rowIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  rowLabel: { flex: 1, fontSize: 15, fontWeight: '500' },
-  rowSub: { fontSize: 12, maxWidth: 150 },
-  foot: { textAlign: 'center', fontSize: 11, marginTop: 18 },
+  grid: { flexDirection: 'row', backgroundColor: WX.white, paddingVertical: 14, paddingHorizontal: 6 },
+  gridItem: { flex: 1, alignItems: 'center', gap: 6 },
+  gridIcon: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  gridLabel: { fontSize: 12.5, color: '#555555' },
+  gap: { height: 10, backgroundColor: WX.bg },
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: WX.white },
+  iconWrap: { width: 32, height: 32, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
+  rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', marginLeft: 12, paddingRight: 14, height: 56 },
+  rowLabel: { flex: 1, fontSize: 16.5, color: WX.text },
+  rowSub: { fontSize: 13, color: WX.sub, marginRight: 6 },
+  foot: { textAlign: 'center', fontSize: 11.5, color: '#B2B2B2', marginTop: 22 },
 });

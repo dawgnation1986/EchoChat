@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -48,7 +49,10 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
+  const web = Platform.OS === 'web';
   return (
+    <View style={styles.outer}>
+      <View style={[styles.frame, web && styles.webFrame]}>
     <SafeAreaProvider>
       <KeyboardProvider>
         <ThemeProvider>
@@ -73,5 +77,13 @@ export default function App() {
         </ThemeProvider>
       </KeyboardProvider>
     </SafeAreaProvider>
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  outer: { flex: 1, backgroundColor: '#DDE1E6' },
+  frame: { flex: 1, width: '100%' },
+  webFrame: { maxWidth: 480, alignSelf: 'center', backgroundColor: '#EDEDED', overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: 0, height: 8 } },
+});

@@ -168,8 +168,8 @@ function TabBar({ state, navigation }: BottomTabBarProps) {
         const meta = tabMeta[name];
         return (
           <Press key={name} onPress={() => go(name, routeIndex, focused)} style={styles.tabItem}>
-            <TabIcon name={focused ? meta.active : meta.icon} color={focused ? t.accent : t.faint} focused={focused} />
-            <Text style={[styles.tabLabel, { color: focused ? t.accent : t.faint }, focused && styles.tabLabelActive]}>
+            <TabIcon name={focused ? meta.active : meta.icon} color={focused ? '#07C160' : '#7A7A7A'} focused={focused} />
+            <Text style={[styles.tabLabel, { color: focused ? '#07C160' : '#7A7A7A' }, focused && styles.tabLabelActive]}>
               {meta.label}
             </Text>
           </Press>
@@ -267,12 +267,12 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    backgroundColor: colors.white,
+    backgroundColor: '#F7F7F7',
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.line,
-    paddingTop: 7,
+    borderTopColor: '#D9D9D9',
+    paddingTop: 6,
   },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 2, paddingBottom: 2 },
-  tabLabel: { fontSize: 10.5, fontWeight: '500', color: colors.faint },
+  tabLabel: { fontSize: 11, fontWeight: '500', color: '#7A7A7A' },
   tabLabelActive: { fontWeight: '600' },
 });

@@ -9,19 +9,27 @@ import { User } from '../../shared/lib/api';
 import { useAuth } from '../../shared/lib/auth';
 import { loadContacts } from '../../shared/lib/contacts';
 import { addRealtimeListener } from '../../shared/lib/realtime';
-import { Avatar, Backdrop, Empty, Loader, Press, useToast } from '../../shared/components/ui';
+import { Avatar, Backdrop, Empty, Loader, Press } from '../../shared/components/ui';
 import { RootStackParamList } from '../../shared/navigation';
 import { useTheme } from '../../shared/theme/theme-mode';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type IconName = keyof typeof Ionicons.glyphMap;
 
-/** 联系人页（微信通讯录）：新的朋友 / 群聊 / 添加朋友 / 扫一扫 + 联系人列表 */
+const WX = {
+  text: '#111111',
+  sub: '#999999',
+  line: '#E5E5E5',
+  bg: '#EDEDED',
+  white: '#FFFFFF',
+  header: '#F7F7F7',
+};
+
+/** 通讯录（按 wechat-clone-v2 的微信布局）：顶部标题 + 搜索 + 功能入口 + 联系人列表 */
 export function ContactsScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
   const { t } = useTheme();
-  const toast = useToast();
   const { user } = useAuth();
   const [contacts, setContacts] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,176 +69,152 @@ export function ContactsScreen() {
   const filtered = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     if (!kw) return contacts;
-    return contacts.filter((u) =>
-      `${u.nickname || ''} ${u.username || ''} ${u.id}`.toLowerCase().includes(kw),
-    );
+    return contacts.filter((u) => `${u.nickname || ''} ${u.username || ''} ${u.id}`.toLowerCase().includes(kw));
   }, [contacts, keyword]);
 
-  const entries: { key: string; label: string; icon: IconName; bg: string; go: () => void; needLogin?: boolean }[] = [
-    { key: 'add', label: '新的朋友', icon: 'person-add', bg: '#fa9d3b', go: () => navigation.navigate('AddFriend') },
-    { key: 'groups', label: '群聊', icon: 'people', bg: '#07c160', go: () => navigation.navigate('ChatGroups') },
-    { key: 'scan', label: '扫一扫', icon: 'scan', bg: '#10aeff', go: () => navigation.navigate('QrScan') },
-    { key: 'public', label: '公共聊天室', icon: 'chatbubbles', bg: '#2563eb', go: () => navigation.navigate('Chat') },
+  const entries: { key: string; label: string; icon: IconName; bg: string; go: () => void }[] = [
+    { key: 'add', label: '新的朋友', icon: 'person-add', bg: '#FA9D3B', go: () => navigation.navigate('AddFriend') },
+    { key: 'groups', label: '群聊', icon: 'people', bg: '#07C160', go: () => navigation.navigate('ChatGroups') },
+    { key: 'public', label: '公共聊天室', icon: 'chatbubbles', bg: '#10AEFF', go: () => navigation.navigate('Chat') },
+    { key: 'scan', label: '扫一扫', icon: 'scan', bg: '#2782D7', go: () => navigation.navigate('QrScan') },
   ];
 
   return (
-    <View style={[styles.root, { backgroundColor: t.bg }]}>
+    <View style={[styles.root, { backgroundColor: WX.bg }]}>
       <Backdrop />
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 90 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={{ paddingTop: insets.top + 10 }}>
-          <View style={styles.headRow}>
-            <Text style={[styles.pageTitle, { color: t.text }]}>联系人</Text>
+      <View style={[styles.header, { paddingTop: insets.top }]}>
+        <View style={styles.headerRow}>
+          <View style={{ flex: 1 }} />
+          <Text style={styles.headerTitle}>通讯录</Text>
+          <View style={styles.headerActions}>
             <Press onPress={() => navigation.navigate('AddFriend')} hitSlop={10} accessibilityLabel="添加朋友">
-              <Ionicons name="person-add-outline" size={21} color={t.text} />
+              <Ionicons name="person-add-outline" size={23} color="#1A1A1A" />
             </Press>
           </View>
+        </View>
+        <View style={styles.searchWrap}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search-outline" size={16} color="#B2B2B2" />
+            <TextInput
+              value={keyword}
+              onChangeText={setKeyword}
+              placeholder="搜索"
+              placeholderTextColor="#B2B2B2"
+              style={styles.searchInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+        </View>
+      </View>
 
-          {!user ? (
-            <View style={{ padding: 16 }}>
+      {!user ? (
+        <View style={{ paddingTop: 30 }}>
+          <Empty
+            icon="lock-closed-outline"
+            title="登录后查看通讯录"
+            desc="登录后可同步你的好友、粉丝与群聊"
+            actionLabel="去登录"
+            onAction={() => navigation.navigate('Login')}
+          />
+        </View>
+      ) : (
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + 84 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#999" />}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={{ backgroundColor: WX.white }}>
+            {entries.map((item, index) => (
+              <Press key={item.key} onPress={item.go}>
+                <View style={styles.entryRow}>
+                  <View style={[styles.entryIcon, { backgroundColor: item.bg }]}>
+                    <Ionicons name={item.icon} size={21} color="#FFFFFF" />
+                  </View>
+                  <View
+                    style={[
+                      styles.entryBody,
+                      index < entries.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: WX.line },
+                    ]}
+                  >
+                    <Text style={styles.entryLabel}>{item.label}</Text>
+                  </View>
+                </View>
+              </Press>
+            ))}
+          </View>
+
+          <View style={styles.gap} />
+
+          {loading ? (
+            <View style={{ backgroundColor: WX.white, paddingVertical: 20 }}>
+              <Loader text="加载联系人" />
+            </View>
+          ) : filtered.length === 0 ? (
+            <View style={{ paddingTop: 20 }}>
               <Empty
-                icon="lock-closed-outline"
-                title="登录后查看联系人"
-                desc="登录后可同步你的好友、粉丝与群聊"
-                actionLabel="去登录"
-                onAction={() => navigation.navigate('Login')}
+                icon="people-outline"
+                title={keyword ? '没有找到相关联系人' : '还没有联系人'}
+                desc={keyword ? '换个关键字试试' : '去添加朋友或关注更多人'}
+                actionLabel="添加朋友"
+                onAction={() => navigation.navigate('AddFriend')}
               />
             </View>
           ) : (
-            <>
-              <View style={[styles.entries, { backgroundColor: t.card, borderColor: t.line }]}>
-                {entries.map((item, index) => (
-                  <Press
-                    key={item.key}
-                    onPress={() => {
-                      if (item.needLogin && !user) return navigation.navigate('Login');
-                      item.go();
-                    }}
-                  >
+            <View style={{ backgroundColor: WX.white }}>
+              <Text style={styles.sectionLabel}>联系人</Text>
+              {filtered.map((u, index) => (
+                <Press key={u.id} onPress={() => navigation.navigate('UserProfile', { id: u.id })}>
+                  <View style={styles.contactRow}>
+                    <Avatar uri={u.avatar} name={u.nickname} size={42} />
                     <View
                       style={[
-                        styles.entryRow,
-                        index < entries.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.line },
+                        styles.contactBody,
+                        index < filtered.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: WX.line },
                       ]}
                     >
-                      <View style={[styles.entryIcon, { backgroundColor: item.bg }]}>
-                        <Ionicons name={item.icon} size={17} color="#fff" />
-                      </View>
-                      <Text style={[styles.entryLabel, { color: t.text }]}>{item.label}</Text>
-                      <Ionicons name="chevron-forward" size={16} color={t.faint} />
+                      <Text style={styles.contactName} numberOfLines={1}>
+                        {u.nickname || u.username}
+                      </Text>
                     </View>
-                  </Press>
-                ))}
-              </View>
-
-              <View style={[styles.searchBox, { backgroundColor: t.sunken, borderColor: t.line }]}>
-                <Ionicons name="search-outline" size={15} color={t.faint} />
-                <TextInput
-                  value={keyword}
-                  onChangeText={setKeyword}
-                  placeholder="搜索联系人"
-                  placeholderTextColor={t.faint}
-                  style={[styles.searchInput, { color: t.text }]}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                {keyword ? (
-                  <Press onPress={() => setKeyword('')} hitSlop={8}>
-                    <Ionicons name="close-circle" size={15} color={t.faint} />
-                  </Press>
-                ) : null}
-              </View>
-
-              {loading ? (
-                <Loader text="加载联系人" />
-              ) : filtered.length === 0 ? (
-                <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
-                  <Empty
-                    icon="people-outline"
-                    title={keyword ? '没有匹配的联系人' : '还没有联系人'}
-                    desc={keyword ? '换个关键字试试' : '去添加朋友或关注更多人'}
-                    actionLabel="添加朋友"
-                    onAction={() => navigation.navigate('AddFriend')}
-                  />
-                </View>
-              ) : (
-                <View style={[styles.listCard, { backgroundColor: t.card, borderColor: t.line }]}>
-                  {filtered.map((u, index) => (
-                    <Press
-                      key={u.id}
-                      onPress={() => navigation.navigate('UserProfile', { id: u.id })}
-                    >
-                      <View
-                        style={[
-                          styles.contactRow,
-                          index < filtered.length - 1 && {
-                            borderBottomWidth: StyleSheet.hairlineWidth,
-                            borderBottomColor: t.line,
-                          },
-                        ]}
-                      >
-                        <Avatar uri={u.avatar} name={u.nickname} size={42} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.contactName, { color: t.text }]} numberOfLines={1}>
-                            {u.nickname || u.username}
-                          </Text>
-                          <Text style={[styles.contactSub, { color: t.faint }]} numberOfLines={1}>
-                            @{u.username}
-                          </Text>
-                        </View>
-                        <Press
-                          onPress={() => navigation.navigate('DM', { id: u.id, nickname: u.nickname })}
-                          hitSlop={8}
-                          accessibilityLabel="发消息"
-                        >
-                          <Ionicons name="chatbubble-ellipses-outline" size={20} color={t.accent} />
-                        </Press>
-                      </View>
-                    </Press>
-                  ))}
-                </View>
-              )}
-            </>
+                  </View>
+                </Press>
+              ))}
+            </View>
           )}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  headRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    height: 44,
-    marginBottom: 8,
-  },
-  pageTitle: { fontSize: 22, fontWeight: '700' },
-  entries: { marginHorizontal: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  entryRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 52, gap: 12 },
-  entryIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  entryLabel: { flex: 1, fontSize: 15, fontWeight: '500' },
+  header: { backgroundColor: WX.header, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: WX.line },
+  headerRow: { height: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 },
+  headerTitle: { fontSize: 17, fontWeight: '600', color: '#111111' },
+  headerActions: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
+  searchWrap: { paddingHorizontal: 10, paddingBottom: 8 },
   searchBox: {
+    height: 34,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginHorizontal: 12,
-    marginTop: 12,
-    paddingHorizontal: 12,
-    height: 38,
-    borderRadius: 10,
-    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
   },
-  searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
-  listCard: { marginHorizontal: 12, marginTop: 12, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  contactRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
-  contactName: { fontSize: 15, fontWeight: '500' },
-  contactSub: { fontSize: 11.5, marginTop: 2 },
+  searchInput: { flex: 1, fontSize: 15, color: '#111111', paddingVertical: 0 },
+  entryRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: WX.white },
+  entryIcon: { width: 38, height: 38, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  entryBody: { flex: 1, flexDirection: 'row', alignItems: 'center', marginLeft: 12, paddingRight: 14, height: 56 },
+  entryLabel: { fontSize: 16.5, color: WX.text },
+  gap: { height: 8, backgroundColor: WX.bg },
+  sectionLabel: { fontSize: 12.5, color: WX.sub, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
+  contactRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, backgroundColor: WX.white },
+  contactBody: { flex: 1, marginLeft: 12, paddingRight: 14, height: 56, justifyContent: 'center' },
+  contactName: { fontSize: 16.5, color: WX.text },
 });
