@@ -13,7 +13,8 @@ import { fileURLToPath } from 'node:url';
  *      一旦发现立即剔除并复查，复查失败直接终止构建。
  *   2. 加载壳做轻量压缩（去注释、压空白），并清掉 sourceMappingURL。
  */
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(scriptsDir, '..', '..');
 const dist = path.join(root, 'app', 'dist-web');
 const outFile = path.join(root, 'backend', 'web.html');
 
@@ -102,15 +103,15 @@ const jsBytesAfter = Buffer.byteLength(js, 'utf8');
 /* --------------------------------------------------------------- 加载壳压缩 */
 
 const rawBootstrapCss = fs
-  .readFileSync(path.join(root, 'scripts', 'vendor', 'bootstrap.min.css'), 'utf8')
+  .readFileSync(path.join(scriptsDir, 'vendor', 'bootstrap.min.css'), 'utf8')
   .replace(/^@charset\s+"[^"]*";/, '');
 
-const rawLoadingHtml = fs.readFileSync(path.join(root, 'scripts', 'web-loading.html'), 'utf8');
+const rawLoadingHtml = fs.readFileSync(path.join(scriptsDir, 'web-loading.html'), 'utf8');
 const shellBytesBefore = Buffer.byteLength(rawBootstrapCss, 'utf8') + Buffer.byteLength(rawLoadingHtml, 'utf8');
 
 // 开屏 logo 直接内联，单文件不额外请求图片
 const b64 = (name) =>
-  fs.readFileSync(path.join(root, 'scripts', 'vendor', name)).toString('base64');
+  fs.readFileSync(path.join(scriptsDir, 'vendor', name)).toString('base64');
 const loaderWithLogos = rawLoadingHtml
   .replace('{{MARK_B64}}', b64('logo-mark-176.png'))
   .replace('{{WORD_B64}}', b64('logo-wordmark-224.png'));

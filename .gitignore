@@ -49,3 +49,8 @@ backend/web.html.gz
 plugin-studio/projects/
 plugin-studio/dist/
 backend/ws/ws-secret.txt
+
+# web 单文件构建产物
+backend/web.html
+backend/web.html.gz
+app/dist-web/
