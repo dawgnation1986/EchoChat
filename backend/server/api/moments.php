@@ -28,6 +28,7 @@ function moment_feed_row(array $r, int $viewerId, int $likes, bool $liked, array
         'user_id' => (int)$r['user_id'],
         'content' => (string)($r['content'] ?? ''),
         'images' => content_images_public($r['images'] ?? null),
+        'video' => !empty($r['video']) ? upload_url((string)$r['video']) : '',
         'location' => (string)($r['location'] ?? ''),
         'created_at' => (string)($r['created_at'] ?? ''),
         'is_mine' => $viewerId > 0 && (int)$r['user_id'] === $viewerId,
@@ -95,15 +96,19 @@ function api_moment_create(): void
     $user = require_user();
     $content = trim((string)input('content', ''));
     $images = content_images_normalize(input('images', []), 9);
+    $video = trim((string)input('video', ''));
+    if ($video !== '' && !preg_match('#^(forum/[A-Za-z0-9_\-./]+|https?://\S+)$#i', $video)) {
+        $video = '';
+    }
     $location = mb_substr(trim((string)input('location', '')), 0, 60);
-    if ($content === '' && !$images) {
-        json_fail('写点什么或者选一张图片吧');
+    if ($content === '' && !$images && $video === '') {
+        json_fail('写点什么或者选一张图片/视频吧');
     }
     if (mb_strlen($content) > 1000) {
         $content = mb_substr($content, 0, 1000);
     }
-    $stmt = db()->prepare('INSERT INTO moments (user_id, content, images, location, created_at) VALUES (?, ?, ?, ?, NOW())');
-    $stmt->execute([(int)$user['id'], $content, content_images_store($images), $location]);
+    $stmt = db()->prepare('INSERT INTO moments (user_id, content, images, video, location, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
+    $stmt->execute([(int)$user['id'], $content, content_images_store($images), $video, $location]);
     json_ok(['id' => (int)db()->lastInsertId()], '已发布');
 }
 
@@ -173,4 +178,48 @@ function api_moment_delete(int $id): void
     db()->prepare('DELETE FROM moment_comments WHERE moment_id = ?')->execute([$id]);
     db()->prepare('DELETE FROM moments WHERE id = ?')->execute([$id]);
     json_ok(null, '已删除');
+}
+
+
+/** GET /moments/cover —— 我的朋友圈封面 */
+function api_moment_cover_get(): void
+{
+    $user = current_user();
+    if (!$user) {
+        json_ok(['cover' => '']);
+    }
+    $stmt = db()->prepare('SELECT moment_cover FROM users WHERE id = ? LIMIT 1');
+    $stmt->execute([(int)$user['id']]);
+    $cover = (string)($stmt->fetch()['moment_cover'] ?? '');
+    json_ok(['cover' => $cover !== '' ? upload_url($cover) : '']);
+}
+
+/** POST /moments/cover —— 设置我的朋友圈封面 */
+function api_moment_cover_set(): void
+{
+    $user = require_user();
+    $cover = trim((string)input('cover', ''));
+    if ($cover !== '' && !preg_match('#^(forum/[A-Za-z0-9_\-./]+|https?://\S+)$#i', $cover)) {
+        $cover = '';
+    }
+    if ($cover === '') {
+        json_fail('请先选择封面图片');
+    }
+    db()->prepare('UPDATE users SET moment_cover = ? WHERE id = ?')->execute([$cover, (int)$user['id']]);
+    json_ok(['cover' => upload_url($cover)], '封面已更新');
+}
+
+/** POST /upload/video —— 朋友圈视频上传（mp4/mov/webm，最大 60MB） */
+function api_moment_upload_video(): void
+{
+    require_user();
+    $file = $_FILES['video'] ?? $_FILES['file'] ?? $_FILES['image'] ?? null;
+    if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        json_fail('请选择要上传的视频');
+    }
+    if ((int)($file['size'] ?? 0) > 60 * 1024 * 1024) {
+        json_fail('视频不能超过 60MB');
+    }
+    $path = save_upload($file, 'forum', ['mp4', 'mov', 'webm', 'm4v'], 60 * 1024 * 1024);
+    json_ok(['path' => $path, 'url' => upload_url($path)], '上传成功');
 }

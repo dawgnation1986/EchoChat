@@ -494,6 +494,7 @@ export type MomentItem = {
   user_id: number;
   content: string;
   images: string[];
+  video?: string;
   location: string;
   created_at: string;
   is_mine: boolean;
@@ -1614,8 +1615,12 @@ export const Api = {
 
 
   moments: () => request<{ list: MomentItem[] }>('/moments'),
-  createMoment: (payload: { content: string; images?: string[]; location?: string }) =>
+  createMoment: (payload: { content: string; images?: string[]; video?: string; location?: string }) =>
     request<{ id: number }>('/moments', { method: 'POST', body: payload }),
+  uploadVideo: (form: FormData) =>
+    request<{ path: string; url: string }>('/upload/video', { method: 'POST', form, timeout: 120000 }),
+  momentCover: () => request<{ cover: string }>('/moments/cover'),
+  setMomentCover: (cover: string) => request<{ cover: string }>('/moments/cover', { method: 'POST', body: { cover } }),
   likeMoment: (id: number) =>
     request<{ liked: boolean; likes_count: number }>(`/moments/${id}/like`, { method: 'POST' }),
   commentMoment: (id: number, content: string) =>
