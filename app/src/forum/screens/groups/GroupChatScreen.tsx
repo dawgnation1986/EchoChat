@@ -307,17 +307,17 @@ export function GroupChatScreen() {
                         style={[
                           styles.bubble,
                           mine
-                            ? { backgroundColor: t.accent, borderTopRightRadius: 5 }
-                            : { backgroundColor: t.card, borderTopLeftRadius: 5, ...(shadow.card as object) },
+                            ? { backgroundColor: '#95EC69', borderTopRightRadius: 3 }
+                            : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 3 },
                         ]}
                       >
                         {item.content ? (
                           <RichText
                             text={item.content}
-                            style={[styles.bubbleText, { color: mine ? colors.white : t.text }]}
+                            style={[styles.bubbleText, { color: mine ? '#111111' : t.text }]}
                             emojiSize={24}
                             bigEmojiSize={56}
-                            linkColor={mine ? '#dbeafe' : undefined}
+                            linkColor={mine ? '#576B95' : undefined}
                           />
                         ) : null}
                         {item.images && item.images.length ? <MessageImages images={item.images} size={120} /> : null}
@@ -377,8 +377,8 @@ const styles = StyleSheet.create({
   metaTime: { fontSize: 9.5 },
   roleTag: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5 },
   roleTagText: { fontSize: 8.5, fontWeight: '800' },
-  bubble: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 16 },
-  bubbleText: { fontSize: 13, lineHeight: 20 },
+  bubble: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6 },
+  bubbleText: { fontSize: 15.5, lineHeight: 22 },
   systemRow: { alignItems: 'center', paddingVertical: 2 },
   systemText: { fontSize: 10.5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
   fileCard: {

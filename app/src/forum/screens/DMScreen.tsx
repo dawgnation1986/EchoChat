@@ -211,18 +211,18 @@ export function DMScreen() {
                         style={[
                           styles.bubble,
                           mine
-                            ? { backgroundColor: t.accent, borderTopRightRadius: 5 }
-                            : { backgroundColor: t.card, borderTopLeftRadius: 5, ...(shadow.card as object) },
+                            ? { backgroundColor: '#95EC69', borderTopRightRadius: 3 }
+                            : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 3 },
                           pure && styles.bubblePure,
                         ]}
                       >
                         {item.content ? (
                           <RichText
                             text={item.content}
-                            style={[styles.bubbleText, { color: mine ? colors.white : t.text }]}
+                            style={[styles.bubbleText, { color: mine ? '#111111' : t.text }]}
                             emojiSize={24}
                             bigEmojiSize={56}
-                            linkColor={mine ? '#dbeafe' : undefined}
+                            linkColor={mine ? '#576B95' : undefined}
                           />
                         ) : null}
                         {item.images && item.images.length ? (
@@ -312,8 +312,8 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 5, paddingHorizontal: 2 },
   metaName: { fontSize: 10.5, fontWeight: '700', color: colors.muted, maxWidth: 140 },
   metaTime: { fontSize: 9.5, color: colors.faint },
-  bubble: { paddingHorizontal: 13, paddingVertical: 10, borderRadius: 16 },
-  bubbleText: { fontSize: 13, lineHeight: 20 },
+  bubble: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6 },
+  bubbleText: { fontSize: 15.5, lineHeight: 22 },
   bubblePure: {
     backgroundColor: 'transparent',
     paddingHorizontal: 0,
