@@ -108,6 +108,7 @@ export function GroupInfoScreen() {
         uri: asset.uri,
         name: (asset as any).fileName || `group-avatar-${Date.now()}.jpg`,
         mimeType: asset.mimeType || undefined,
+        file: (asset as any).file,
       });
       setGroup(res.group);
       toast.show('群头像已更新');

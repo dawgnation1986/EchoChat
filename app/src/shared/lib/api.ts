@@ -513,6 +513,18 @@ export type Site = {
 };
 
 
+
+export type FriendRequestItem = {
+  id: number;
+  from_id: number;
+  to_id: number;
+  message: string;
+  status: number;
+  direction: 'in' | 'out';
+  created_at: string;
+  user: { id: number; nickname: string; username: string; avatar: string; bio?: string } | null;
+};
+
 export type MomentComment = {
   id: number;
   moment_id: number;
@@ -1380,13 +1392,18 @@ export const Api = {
   groupResetInvite: (id: number) =>
     request<{ group: GroupInfo }>(`/groups/${id}/invite-reset`, { method: 'POST', body: {} }),
 
-  groupUploadAvatar: (id: number, file: { uri: string; name: string; mimeType?: string }) => {
+  groupUploadAvatar: (id: number, file: { uri: string; name: string; mimeType?: string; file?: any }) => {
     const form = new FormData();
-    form.append('avatar', {
-      uri: file.uri,
-      name: file.name,
-      type: file.mimeType || 'image/jpeg',
-    } as any);
+    if (file.file) {
+      // Web 端 expo-image-picker 返回真实 File 对象
+      form.append('avatar', file.file as any);
+    } else {
+      form.append('avatar', {
+        uri: file.uri,
+        name: file.name,
+        type: file.mimeType || 'image/jpeg',
+      } as any);
+    }
     return request<{ group: GroupInfo }>(`/groups/${id}/avatar`, {
       method: 'POST',
       form,
@@ -1646,6 +1663,15 @@ export const Api = {
 
   clickWebsite: (id: number) => request(`/websites/${id}/click`, { method: 'POST' }),
 
+
+
+  friendRequests: () => request<{ list: FriendRequestItem[] }>('/friends/requests'),
+  sendFriendRequest: (toId: number, message?: string) =>
+    request<{ id: number; status: number }>('/friends/requests', { method: 'POST', body: { to_id: toId, message: message || '' } }),
+  acceptFriendRequest: (id: number) =>
+    request<{ id: number; status: number }>(`/friends/requests/${id}/accept`, { method: 'POST' }),
+  declineFriendRequest: (id: number) =>
+    request<{ id: number; status: number }>(`/friends/requests/${id}/decline`, { method: 'POST' }),
 
   moments: () => request<{ list: MomentItem[] }>('/moments'),
   createMoment: (payload: { content: string; images?: string[]; video?: string; location?: string }) =>

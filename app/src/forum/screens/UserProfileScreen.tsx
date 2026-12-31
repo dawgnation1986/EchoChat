@@ -151,6 +151,21 @@ export function UserProfileScreen({ route }: Props) {
                         <Text style={[styles.actionText, { color: t.accent }]}>发消息</Text>
                       </View>
                     </Press>
+                    <Press
+                      onPress={async () => {
+                        try {
+                          const r = await Api.sendFriendRequest(id);
+                          toast.show(r.status === 1 ? '对方也向你发送了申请，已直接成为好友' : '好友申请已发送，等待对方确认');
+                        } catch (error) {
+                          toast.show(error instanceof ApiError ? error.message : '发送申请失败');
+                        }
+                      }}
+                    >
+                      <View style={[styles.actionBtn, { borderColor: t.line, backgroundColor: t.sunken }]}>
+                        <Ionicons name="person-add-outline" size={14} color={t.accent} />
+                        <Text style={[styles.actionText, { color: t.accent }]}>加好友</Text>
+                      </View>
+                    </Press>
                     <Press onPress={() => navigation.navigate('GiftPicker', { toId: id, toName: profile.nickname })}>
                       <View style={[styles.actionBtn, { borderColor: t.line, backgroundColor: t.sunken }]}>
                         <Ionicons name="gift-outline" size={14} color={t.accent} />

@@ -73,7 +73,7 @@ export function ContactsScreen() {
   }, [contacts, keyword]);
 
   const entries: { key: string; label: string; icon: IconName; bg: string; go: () => void }[] = [
-    { key: 'add', label: '新的朋友', icon: 'person-add', bg: '#FA9D3B', go: () => navigation.navigate('AddFriend') },
+    { key: 'add', label: '新的朋友', icon: 'person-add', bg: '#FA9D3B', go: () => navigation.navigate('NewFriends') },
     { key: 'groups', label: '群聊', icon: 'people', bg: '#07C160', go: () => navigation.navigate('ChatGroups') },
     { key: 'public', label: '公共聊天室', icon: 'chatbubbles', bg: '#10AEFF', go: () => navigation.navigate('Chat') },
     { key: 'scan', label: '扫一扫', icon: 'scan', bg: '#2782D7', go: () => navigation.navigate('QrScan') },

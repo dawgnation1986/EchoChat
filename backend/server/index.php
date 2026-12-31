@@ -35,6 +35,7 @@ require __DIR__ . '/api/redpacket.php';
 require __DIR__ . '/api/gift.php';
 require __DIR__ . '/api/plugins.php';
 require __DIR__ . '/api/moments.php';
+require __DIR__ . '/api/friends.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -148,6 +149,10 @@ $routes = [
     ['GET', '/purchases', 'api_purchase_list'],
 
     ['GET', '/users/search', 'api_user_search'],
+    ['GET', '/friends/requests', 'api_friend_requests'],
+    ['POST', '/friends/requests', 'api_friend_request_send'],
+    ['POST', '/friends/requests/{id}/accept', 'api_friend_request_accept'],
+    ['POST', '/friends/requests/{id}/decline', 'api_friend_request_decline'],
     ['GET', '/users/{id}', 'api_user_detail'],
     ['GET', '/users/{id}/profile', 'api_user_profile'],
     ['GET', '/users/{id}/follows', 'api_user_follows'],

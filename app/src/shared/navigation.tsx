@@ -43,6 +43,7 @@ import { GroupInfoScreen } from '../forum/screens/groups/GroupInfoScreen';
 import { GroupJoinScreen } from '../forum/screens/groups/GroupJoinScreen';
 import { MessagesScreen } from '../forum/screens/MessagesScreen';
 import { AddFriendScreen } from '../forum/screens/groups/AddFriendScreen';
+import { NewFriendsScreen } from '../forum/screens/groups/NewFriendsScreen';
 import { GroupEditScreen } from '../forum/screens/groups/GroupEditScreen';
 import { GroupNoticeScreen } from '../forum/screens/groups/GroupNoticeScreen';
 import { GroupMembersScreen } from '../forum/screens/groups/GroupMembersScreen';
@@ -97,6 +98,7 @@ export type RootStackParamList = {
   GroupInfo: { id: number };
   GroupJoin: { id?: number; code?: string };
   AddFriend: undefined;
+  NewFriends: undefined;
   GroupEdit: { id: number; field: 'name' | 'notice' | 'nickname' | 'mute'; uid?: number; title: string; value?: string; hint?: string; multiline?: boolean };
   GroupNotice: { id: number };
   GroupMembers: { id: number };
@@ -269,6 +271,7 @@ export function AppNavigator() {
         <Stack.Screen name="GroupInfo" component={GroupInfoScreen} />
         <Stack.Screen name="GroupJoin" component={GroupJoinScreen} />
         <Stack.Screen name="AddFriend" component={AddFriendScreen} />
+        <Stack.Screen name="NewFriends" component={NewFriendsScreen} />
         <Stack.Screen name="GroupEdit" component={GroupEditScreen} />
         <Stack.Screen name="GroupNotice" component={GroupNoticeScreen} />
         <Stack.Screen name="GroupMembers" component={GroupMembersScreen} />
