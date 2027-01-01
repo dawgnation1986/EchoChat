@@ -8,7 +8,7 @@ import { useAuth } from './auth';
 import { startKeepAliveService, stopKeepAliveService } from './native';
 import { addRealtimeListener } from './realtime';
 
-const CHANNEL_ID = 'echochat-messages';
+const CHANNEL_ID = 'echochat-messages-v2';
 const LAST_KEY = 'echox:last_unread';
 const FCM_TOKEN_KEY = 'echox:fcm_token';
 const PUSH_ENABLED_KEY = 'echox:push_enabled';
@@ -36,11 +36,19 @@ export async function ensureNotificationChannel(): Promise<void> {
       name: '新消息通知',
       description: '收到私信、群聊消息时提醒',
       importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 220, 180, 220],
-      lightColor: '#07C160',
+      // 悬浮通知 + 声音 + 震动 + 锁屏显示内容（必须带 audioAttributes，否则原生 setSound 会抛异常导致渠道创建失败）
       sound: 'default',
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.NOTIFICATION,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
+      vibrationPattern: [0, 250, 200, 250],
+      enableVibrate: true,
+      enableLights: true,
+      lightColor: '#07C160',
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
       showBadge: true,
+      bypassDnd: false,
     });
   } catch {
     // 某些旧系统不支持渠道配置，忽略
@@ -175,7 +183,7 @@ export async function pushLocalNotice(title: string, body: string, data?: Record
       sound: 'default',
       color: '#07C160',
       priority: Notifications.AndroidNotificationPriority.HIGH,
-      vibrate: [0, 220, 180, 220],
+      vibrate: [0, 250, 200, 250],
     };
     // Android 用带 channelId 的即时触发器；iOS 用 null 立即触发
     const trigger = Platform.OS === 'android' ? ({ channelId: CHANNEL_ID } as any) : null;
