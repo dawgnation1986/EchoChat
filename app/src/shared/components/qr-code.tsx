@@ -11,14 +11,16 @@ export function QrCode({
   size = 200,
   color = '#111827',
   background = '#ffffff',
+  level = 'M',
 }: {
   value: string;
   size?: number;
   color?: string;
   background?: string;
+  level?: 'L' | 'M' | 'Q' | 'H';
 }) {
   const matrix = useMemo(() => {
-    const qr = qrcode(0, 'M');
+    const qr = qrcode(0, level);
     qr.addData(String(value || ' '));
     qr.make();
     const n = qr.getModuleCount();
@@ -34,7 +36,7 @@ export function QrCode({
       rows.push({ runs });
     }
     return rows;
-  }, [value]);
+  }, [level, value]);
 
   const modules = matrix.length;
   const quiet = 2;
