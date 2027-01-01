@@ -1,33 +1,103 @@
 package expo.modules.echoxnative
 
+import android.Manifest
+import android.app.ActivityManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.media.AudioAttributes
+import android.net.Uri
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
- * 后台消息保活前台服务：
- * 不依赖 Google / 厂商推送 / 代理，常驻通知栏保持进程与 WebSocket 实时连接，
- * 收到新消息由 JS 发本地通知（国内网络可直接收到）。
- * Android 14+ 使用 specialUse 类型避免 dataSync 的 6 小时超时限制。
+ * 原生消息推送前台服务（不依赖 JS 线程 / Google FCM / 厂商推送）：
+ * - 直接在原生层维护 OkHttp WebSocket（心跳 20s、断线指数退避重连）；
+ * - 收到 dm_update / group_update 后原生请求会话接口，选出最新未读会话；
+ * - 应用在后台/锁屏时用 NotificationCompat 发系统通知：MAX 渠道 + 高优先级 + 声音/震动/锁屏公开；
+ * - 应用在前台时跳过（由 JS 的应用内顶部通知卡负责，避免双弹）；
+ * - 点击通知走 echox://dm/<id> 或 echox://group/<id> 深链进入对应聊天；
+ * - 即使 RN 的 JS 线程被系统挂起，只要前台服务活着就能实时收到通知。
  */
 class KeepAliveService : Service() {
   companion object {
-    const val CHANNEL_ID = "echochat-keepalive"
-    const val NOTIF_ID = 42001
+    const val ACTION_START = "expo.modules.echoxnative.START_PUSH"
+    const val EXTRA_TOKEN = "token"
+    const val EXTRA_BASE = "base_url"
+    const val EXTRA_UID = "uid"
+
+    const val PREFS = "echochat_push"
+    const val KEY_TOKEN = "token"
+    const val KEY_BASE = "base_url"
+    const val KEY_UID = "uid"
+    const val KEY_LAST = "last_key"
+
+    const val CHANNEL_KEEPALIVE = "echochat-keepalive"
+    const val CHANNEL_MESSAGES = "echochat-messages-v2"
+    const val NOTIF_KEEPALIVE = 42001
 
     @Volatile
     var running: Boolean = false
 
-    fun start(ctx: Context) {
+    @Volatile
+    var wsConnected: Boolean = false
+
+    @Volatile
+    var lastError: String = ""
+
+    @Volatile
+    var lastEventAt: Long = 0L
+
+    fun start(ctx: Context, token: String, baseUrl: String, uid: Int) {
       try {
-        val intent = Intent(ctx, KeepAliveService::class.java)
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+          .edit()
+          .putString(KEY_TOKEN, token)
+          .putString(KEY_BASE, baseUrl)
+          .putInt(KEY_UID, uid)
+          .apply()
+        val intent = Intent(ctx, KeepAliveService::class.java).apply {
+          action = ACTION_START
+          putExtra(EXTRA_TOKEN, token)
+          putExtra(EXTRA_BASE, baseUrl)
+          putExtra(EXTRA_UID, uid)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          ctx.startForegroundService(intent)
+        } else {
+          ctx.startService(intent)
+        }
+      } catch (e: Exception) {
+        lastError = e.message ?: "startPushService failed"
+      }
+    }
+
+    fun startFromPrefs(ctx: Context) {
+      try {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val token = p.getString(KEY_TOKEN, "") ?: ""
+        if (token.isEmpty()) return
+        val intent = Intent(ctx, KeepAliveService::class.java).apply { action = ACTION_START }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
           ctx.startForegroundService(intent)
         } else {
@@ -39,8 +109,51 @@ class KeepAliveService : Service() {
 
     fun stop(ctx: Context) {
       try {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+      } catch (_: Exception) {
+      }
+      try {
         ctx.stopService(Intent(ctx, KeepAliveService::class.java))
       } catch (_: Exception) {
+      }
+    }
+  }
+
+  private val handler = Handler(Looper.getMainLooper())
+  private val executor = Executors.newSingleThreadExecutor()
+
+  private var token: String = ""
+  private var baseUrl: String = ""
+  private var uid: Int = 0
+  private var shouldRun: Boolean = false
+  private var webSocket: WebSocket? = null
+  private var socketGeneration: Int = 0
+  private var reconnectAttempt: Int = 0
+  private var reconnectPending: Boolean = false
+  private var lastAuthKey: String = ""
+
+  private val httpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+      .connectTimeout(10, TimeUnit.SECONDS)
+      .readTimeout(15, TimeUnit.SECONDS)
+      .writeTimeout(15, TimeUnit.SECONDS)
+      .build()
+  }
+
+  private val wsClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+      .pingInterval(20, TimeUnit.SECONDS)
+      .connectTimeout(10, TimeUnit.SECONDS)
+      .readTimeout(0, TimeUnit.MILLISECONDS)
+      .build()
+  }
+
+  private val fetchRunnable = Runnable {
+    executor.execute {
+      try {
+        fetchAndNotify()
+      } catch (e: Exception) {
+        lastError = e.message ?: "fetchAndNotify failed"
       }
     }
   }
@@ -50,56 +163,109 @@ class KeepAliveService : Service() {
   override fun onCreate() {
     super.onCreate()
     running = true
-    createChannel()
-    val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-    }
-    var flags = PendingIntent.FLAG_UPDATE_CURRENT
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      flags = flags or PendingIntent.FLAG_IMMUTABLE
-    }
-    val pi = if (launch != null) PendingIntent.getActivity(this, 0, launch, flags) else null
-    val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-      .setSmallIcon(android.R.drawable.stat_notify_chat)
-      .setContentTitle("EchoChat")
-      .setContentText("正在保持消息连接")
-      .setOngoing(true)
-      .setShowWhen(false)
-      .setPriority(NotificationCompat.PRIORITY_LOW)
-      .setCategory(NotificationCompat.CATEGORY_SERVICE)
-      .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-    if (pi != null) {
-      builder.setContentIntent(pi)
-    }
-    val notification = builder.build()
-    if (Build.VERSION.SDK_INT >= 34) {
-      try {
-        startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-      } catch (_: Exception) {
-        startForeground(NOTIF_ID, notification)
-      }
-    } else {
-      startForeground(NOTIF_ID, notification)
-    }
+    ensureForeground()
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     running = true
+    ensureForeground()
+    val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+    if (intent != null && intent.action == ACTION_START) {
+      val t = intent.getStringExtra(EXTRA_TOKEN) ?: ""
+      val b = intent.getStringExtra(EXTRA_BASE) ?: ""
+      val u = intent.getIntExtra(EXTRA_UID, 0)
+      if (t.isNotEmpty() && b.isNotEmpty()) {
+        prefs.edit().putString(KEY_TOKEN, t).putString(KEY_BASE, b).putInt(KEY_UID, u).apply()
+      }
+    }
+    token = prefs.getString(KEY_TOKEN, "") ?: ""
+    baseUrl = prefs.getString(KEY_BASE, "") ?: ""
+    uid = prefs.getInt(KEY_UID, 0)
+    if (token.isEmpty() || baseUrl.isEmpty()) {
+      shouldRun = false
+      stopSelf()
+      return START_NOT_STICKY
+    }
+    shouldRun = true
+    val authKey = "$baseUrl|$token"
+    if (authKey != lastAuthKey || webSocket == null) {
+      lastAuthKey = authKey
+      reconnectAttempt = 0
+      reconnectPending = false
+      handler.removeCallbacksAndMessages(null)
+      connectSocket()
+    }
     return START_STICKY
   }
 
   override fun onDestroy() {
     running = false
+    shouldRun = false
+    wsConnected = false
+    handler.removeCallbacksAndMessages(null)
+    try {
+      webSocket?.close(1000, "service stopped")
+    } catch (_: Exception) {
+    }
+    try {
+      webSocket?.cancel()
+    } catch (_: Exception) {
+    }
+    webSocket = null
+    try {
+      executor.shutdownNow()
+    } catch (_: Exception) {
+    }
     super.onDestroy()
   }
 
-  private fun createChannel() {
+  /* ------------------------------------------------------------------ 前台服务通知 */
+
+  private fun ensureForeground() {
+    try {
+      createKeepAliveChannel()
+      val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      }
+      var piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        piFlags = piFlags or PendingIntent.FLAG_IMMUTABLE
+      }
+      val pi = if (launch != null) PendingIntent.getActivity(this, 0, launch, piFlags) else null
+      val builder = NotificationCompat.Builder(this, CHANNEL_KEEPALIVE)
+        .setSmallIcon(android.R.drawable.stat_notify_chat)
+        .setContentTitle("EchoChat")
+        .setContentText("正在保持消息连接")
+        .setOngoing(true)
+        .setShowWhen(false)
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+      if (pi != null) {
+        builder.setContentIntent(pi)
+      }
+      val notification = builder.build()
+      if (Build.VERSION.SDK_INT >= 34) {
+        try {
+          startForeground(NOTIF_KEEPALIVE, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } catch (_: Exception) {
+          startForeground(NOTIF_KEEPALIVE, notification)
+        }
+      } else {
+        startForeground(NOTIF_KEEPALIVE, notification)
+      }
+    } catch (e: Exception) {
+      lastError = e.message ?: "startForeground failed"
+    }
+  }
+
+  private fun createKeepAliveChannel() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     try {
       val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-      if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
+      if (mgr.getNotificationChannel(CHANNEL_KEEPALIVE) != null) return
       val channel = NotificationChannel(
-        CHANNEL_ID,
+        CHANNEL_KEEPALIVE,
         "后台消息连接",
         NotificationManager.IMPORTANCE_LOW
       ).apply {
@@ -111,6 +277,310 @@ class KeepAliveService : Service() {
       }
       mgr.createNotificationChannel(channel)
     } catch (_: Exception) {
+    }
+  }
+
+  /* ------------------------------------------------------------------ WebSocket */
+
+  private fun buildWsUrl(): String {
+    var b = baseUrl.trim().trimEnd('/')
+    b = when {
+      b.startsWith("https://", ignoreCase = true) -> "wss://" + b.substring(8)
+      b.startsWith("http://", ignoreCase = true) -> "ws://" + b.substring(7)
+      b.startsWith("ws://", ignoreCase = true) || b.startsWith("wss://", ignoreCase = true) -> b
+      else -> "ws://$b"
+    }
+    return "$b/ws?token=" + Uri.encode(token)
+  }
+
+  private fun connectSocket() {
+    if (!shouldRun || token.isEmpty() || baseUrl.isEmpty()) return
+    val gen = ++socketGeneration
+    try {
+      val request = Request.Builder().url(buildWsUrl()).build()
+      val listener = object : WebSocketListener() {
+        override fun onOpen(webSocket: WebSocket, response: Response) {
+          if (gen != socketGeneration) return
+          wsConnected = true
+          reconnectAttempt = 0
+          lastError = ""
+          // 连上后补一次检查：断线期间可能已经有新消息
+          scheduleFetch(300)
+        }
+
+        override fun onMessage(webSocket: WebSocket, text: String) {
+          if (gen != socketGeneration) return
+          try {
+            val obj = JSONObject(text)
+            val type = obj.optString("type", "")
+            if (type == "dm_update" || type == "group_update") {
+              lastEventAt = System.currentTimeMillis()
+              scheduleFetch(350)
+            }
+          } catch (_: Exception) {
+          }
+        }
+
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+          try {
+            webSocket.close(1000, null)
+          } catch (_: Exception) {
+          }
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+          if (gen != socketGeneration) return
+          handleSocketLost("closed: $code")
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+          if (gen != socketGeneration) return
+          val code = response?.code ?: 0
+          lastError = if (code > 0) "ws http $code: ${t.message ?: ""}" else (t.message ?: "ws failure")
+          handleSocketLost(lastError)
+        }
+      }
+      webSocket = wsClient.newWebSocket(request, listener)
+    } catch (e: Exception) {
+      lastError = e.message ?: "ws connect failed"
+      handleSocketLost(lastError)
+    }
+  }
+
+  private fun handleSocketLost(reason: String) {
+    wsConnected = false
+    if (!shouldRun || reconnectPending) return
+    reconnectPending = true
+    val delay = when (reconnectAttempt) {
+      0 -> 2000L
+      1 -> 3000L
+      2 -> 5000L
+      3 -> 8000L
+      else -> 15000L
+    }
+    reconnectAttempt += 1
+    handler.postDelayed({
+      reconnectPending = false
+      if (shouldRun) connectSocket()
+    }, delay)
+  }
+
+  private fun scheduleFetch(delayMs: Long) {
+    handler.removeCallbacks(fetchRunnable)
+    handler.postDelayed(fetchRunnable, delayMs)
+  }
+
+  /* ------------------------------------------------------------------ 拉取未读并推送 */
+
+  private fun fetchJson(path: String): JSONObject? {
+    return try {
+      val url = baseUrl.trim().trimEnd('/') + path
+      val req = Request.Builder()
+        .url(url)
+        .header("Accept", "application/json")
+        .header("Authorization", "Bearer $token")
+        .get()
+        .build()
+      val resp = httpClient.newCall(req).execute()
+      resp.use {
+        if (!it.isSuccessful) return null
+        val text = it.body?.string() ?: return null
+        JSONObject(text)
+      }
+    } catch (e: Exception) {
+      lastError = e.message ?: "http failed"
+      null
+    }
+  }
+
+  private fun jstr(o: JSONObject, key: String): String {
+    if (!o.has(key) || o.isNull(key)) return ""
+    return o.optString(key, "")
+  }
+
+  /** 应用是否处于前台（Activity 可见为 IMPORTANCE_FOREGROUND=100；前台服务进程是 125，不能算前台） */
+  private fun isAppInForeground(): Boolean {
+    return try {
+      val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+      val procs = am.runningAppProcesses ?: return false
+      for (p in procs) {
+        if (p.processName == packageName) {
+          return p.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        }
+      }
+      false
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  private fun fetchAndNotify() {
+    if (!shouldRun || token.isEmpty()) return
+    val dm = fetchJson("/api/dm/conversations")
+    val gr = fetchJson("/api/groups")
+    val pf = fetchJson("/api/conversations/prefs")
+
+    val blocked = HashMap<String, Boolean>()
+    pf?.optJSONObject("data")?.optJSONArray("list")?.let { arr ->
+      for (i in 0 until arr.length()) {
+        val o = arr.optJSONObject(i) ?: continue
+        val scene = o.optString("scene", "")
+        val tid = o.optLong("target_id", 0)
+        if (o.optInt("muted", 0) == 1 || o.optInt("hidden", 0) == 1) {
+          blocked["$scene:$tid"] = true
+        }
+      }
+    }
+
+    var bestScene: String? = null
+    var bestId = 0L
+    var bestTitle = ""
+    var bestBody = ""
+    var bestTs = ""
+    var bestKey = ""
+
+    fun consider(scene: String, id: Long, title: String, body: String, unread: Int, ts: String) {
+      if (id <= 0L || unread <= 0 || blocked["$scene:$id"] == true) return
+      val key = "$scene:$id:$unread:$ts:$body"
+      if (bestScene == null || ts > bestTs) {
+        bestScene = scene
+        bestId = id
+        bestTitle = title.ifBlank { "新消息" }
+        bestBody = body.ifBlank { "[新消息]" }
+        bestTs = ts
+        bestKey = key
+      }
+    }
+
+    dm?.optJSONObject("data")?.optJSONArray("list")?.let { arr: JSONArray ->
+      for (i in 0 until arr.length()) {
+        val item = arr.optJSONObject(i) ?: continue
+        val u = item.optJSONObject("user") ?: continue
+        val id = u.optLong("id", 0)
+        val unread = item.optInt("unread", 0)
+        val title = jstr(u, "nickname").ifBlank { jstr(u, "username") }.ifBlank { "新消息" }
+        val body = jstr(item, "last_message").ifBlank { "[新消息]" }
+        consider("dm", id, title, body, unread, jstr(item, "updated_at"))
+      }
+    }
+
+    gr?.optJSONObject("data")?.optJSONArray("list")?.let { arr ->
+      for (i in 0 until arr.length()) {
+        val item = arr.optJSONObject(i) ?: continue
+        if (item.optInt("muted", 0) == 1) continue
+        val id = item.optLong("id", 0)
+        val unread = item.optInt("unread", 0)
+        val title = jstr(item, "name").ifBlank { "群聊" }
+        val body = jstr(item, "last_message").ifBlank { "[新消息]" }
+        consider("group", id, title, body, unread, jstr(item, "last_time"))
+      }
+    }
+
+    val scene = bestScene ?: return
+    if (bestId <= 0L || bestKey.isEmpty()) return
+    val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+    val lastKey = prefs.getString(KEY_LAST, "") ?: ""
+    if (lastKey == bestKey) return
+    prefs.edit().putString(KEY_LAST, bestKey).apply()
+
+    // 前台：JS 的应用内顶部通知卡会处理，不重复弹系统通知
+    if (isAppInForeground()) return
+    postMessageNotification(scene, bestId, bestTitle, bestBody)
+  }
+
+  /* ------------------------------------------------------------------ 系统通知 */
+
+  private fun canPostNotifications(): Boolean {
+    return try {
+      if (Build.VERSION.SDK_INT >= 33) {
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+          return false
+        }
+      }
+      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        mgr.areNotificationsEnabled()
+      } else {
+        true
+      }
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  private fun ensureMessageChannel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    try {
+      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      val existing = mgr.getNotificationChannel(CHANNEL_MESSAGES)
+      if (existing != null && existing.importance >= NotificationManager.IMPORTANCE_HIGH) {
+        return
+      }
+      if (existing != null) {
+        mgr.deleteNotificationChannel(CHANNEL_MESSAGES)
+      }
+      val channel = NotificationChannel(
+        CHANNEL_MESSAGES,
+        "新消息通知",
+        NotificationManager.IMPORTANCE_HIGH
+      ).apply {
+        description = "收到私信、群聊消息时提醒"
+        enableVibration(true)
+        vibrationPattern = longArrayOf(0, 250, 200, 250)
+        enableLights(true)
+        lightColor = Color.parseColor("#07C160")
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        setShowBadge(true)
+        val attrs = AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+          .build()
+        setSound(Settings.System.DEFAULT_NOTIFICATION_URI, attrs)
+      }
+      mgr.createNotificationChannel(channel)
+    } catch (_: Exception) {
+    }
+  }
+
+  private fun postMessageNotification(scene: String, targetId: Long, title: String, body: String) {
+    if (!canPostNotifications()) return
+    try {
+      ensureMessageChannel()
+      val deepLink = "echox://" + scene + "/" + targetId + (if (title.isNotBlank()) "?title=" + Uri.encode(title) else "")
+      val intent = Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)).apply {
+        setPackage(packageName)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+      }
+      var piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        piFlags = piFlags or PendingIntent.FLAG_IMMUTABLE
+      }
+      val pi = PendingIntent.getActivity(this, "$scene:$targetId".hashCode(), intent, piFlags)
+      val builder = NotificationCompat.Builder(this, CHANNEL_MESSAGES)
+        .setSmallIcon(android.R.drawable.stat_notify_chat)
+        .setColor(Color.parseColor("#07C160"))
+        .setContentTitle(title)
+        .setContentText(body)
+        .setTicker(body)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        .setAutoCancel(true)
+        .setOnlyAlertOnce(false)
+        .setShowWhen(true)
+        .setWhen(System.currentTimeMillis())
+        .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE or NotificationCompat.DEFAULT_LIGHTS)
+        .setContentIntent(pi)
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        builder.setSound(Settings.System.DEFAULT_NOTIFICATION_URI)
+        builder.setVibrate(longArrayOf(0, 250, 200, 250))
+      }
+      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      val notifId = ("msg:$scene:$targetId").hashCode()
+      mgr.notify(notifId, builder.build())
+    } catch (e: Exception) {
+      lastError = e.message ?: "notify failed"
     }
   }
 }

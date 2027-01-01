@@ -917,17 +917,17 @@ class EchoxNativeModule : Module() {
       }
     }
 
-    /** 后台消息保活前台服务（不依赖 Google / 厂商推送，WS 长连接保持消息实时到达） */
-    Function("startKeepAlive") {
+    /** 原生消息推送前台服务：原生维护 WS + 取未读 + 发系统通知（不依赖 JS / Google / 厂商推送） */
+    Function("startPushService") { token: String, baseUrl: String, uid: Int ->
       try {
-        KeepAliveService.start(context)
+        KeepAliveService.start(context, token, baseUrl, uid)
         true
       } catch (_: Exception) {
         false
       }
     }
 
-    Function("stopKeepAlive") {
+    Function("stopPushService") {
       try {
         KeepAliveService.stop(context)
         true
@@ -936,7 +936,16 @@ class EchoxNativeModule : Module() {
       }
     }
 
-    Function("isKeepAliveRunning") { KeepAliveService.running }
+    Function("isPushServiceRunning") { KeepAliveService.running }
+
+    Function("getPushServiceStatus") {
+      org.json.JSONObject()
+        .put("running", KeepAliveService.running)
+        .put("ws", KeepAliveService.wsConnected)
+        .put("lastError", KeepAliveService.lastError)
+        .put("lastEventAt", KeepAliveService.lastEventAt)
+        .toString()
+    }
 
     /** 用系统默认应用打开公共目录 EchoxDownload 下的文件（聊天 / 文件传输助手下载后预览） */
     Function("openPublicFile") { rel: String ->

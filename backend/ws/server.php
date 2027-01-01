@@ -37,9 +37,12 @@ function ws_secret_read(string $file): string
     return '';
 }
 
-function ws_db(string $cfgFile): PDO
+function ws_db(string $cfgFile, bool $reconnect = false): PDO
 {
     static $pdo = null;
+    if ($reconnect) {
+        $pdo = null;
+    }
     if ($pdo instanceof PDO) {
         return $pdo;
     }
@@ -60,17 +63,25 @@ function ws_verify_token(string $cfgFile, string $token): int
     if ($token === '' || strlen($token) > 128) {
         return 0;
     }
-    try {
-        $st = ws_db($cfgFile)->prepare(
-            'SELECT u.id FROM tokens t INNER JOIN users u ON u.id = t.user_id
-             WHERE t.token = ? AND t.expires_at > NOW() AND u.status = 1 LIMIT 1'
-        );
-        $st->execute([$token]);
-        return (int)$st->fetchColumn();
-    } catch (Throwable $e) {
-        ws_log('verify token error: ' . $e->getMessage());
-        return 0;
+    // 长驻 CLI 进程的 PDO 会因 MySQL wait_timeout 断开（MySQL server has gone away），
+    // 这里失败后强制重连并重试一次，避免所有 WS 握手持续 401。
+    for ($attempt = 0; $attempt < 2; $attempt += 1) {
+        try {
+            $st = ws_db($cfgFile, $attempt > 0)->prepare(
+                'SELECT u.id FROM tokens t INNER JOIN users u ON u.id = t.user_id
+                 WHERE t.token = ? AND t.expires_at > NOW() AND u.status = 1 LIMIT 1'
+            );
+            $st->execute([$token]);
+            return (int)$st->fetchColumn();
+        } catch (Throwable $e) {
+            if ($attempt === 0) {
+                continue;
+            }
+            ws_log('verify token error: ' . $e->getMessage());
+            return 0;
+        }
     }
+    return 0;
 }
 
 /** 服务端发往客户端的帧（不加掩码） */

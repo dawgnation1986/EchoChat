@@ -77,9 +77,10 @@ type EchoxNativeModule = {
   deleteAppDataItem?(name: string): Promise<string>;
   installApkFromPath?(path: string): string;
   openPublicFile?(rel: string): boolean;
-  startKeepAlive?(): boolean;
-  stopKeepAlive?(): boolean;
-  isKeepAliveRunning?(): boolean;
+  startPushService?(token: string, baseUrl: string, uid: number): boolean;
+  stopPushService?(): boolean;
+  isPushServiceRunning?(): boolean;
+  getPushServiceStatus?(): string;
 };
 
 export type DeviceRiskStatus = 'clean' | 'compromised' | 'unknown';
@@ -464,12 +465,15 @@ export async function runBuiltinCommand(
 
 export const hasNativePublicStorage = !!nativeModule;
 
-/** 启动 / 停止后台消息保活前台服务（Android：常驻通知栏维持 WebSocket 连接） */
-export function startKeepAliveService(): boolean {
+/**
+ * 启动原生消息推送前台服务（Android）：
+ * 原生层自己连 WebSocket、拉未读、发系统通知，不依赖 JS 线程存活 / Google / 厂商推送。
+ */
+export function startKeepAliveService(token: string, baseUrl: string, uid: number): boolean {
   if (Platform.OS !== 'android' || !nativeModule) return false;
   try {
-    if (typeof nativeModule.startKeepAlive !== 'function') return false;
-    return !!nativeModule.startKeepAlive();
+    if (typeof nativeModule.startPushService !== 'function') return false;
+    return !!nativeModule.startPushService(token, baseUrl, uid);
   } catch {
     return false;
   }
@@ -478,7 +482,7 @@ export function startKeepAliveService(): boolean {
 export function stopKeepAliveService(): void {
   if (Platform.OS !== 'android' || !nativeModule) return;
   try {
-    if (typeof nativeModule.stopKeepAlive === 'function') nativeModule.stopKeepAlive();
+    if (typeof nativeModule.stopPushService === 'function') nativeModule.stopPushService();
   } catch {
     // 忽略
   }
@@ -487,12 +491,31 @@ export function stopKeepAliveService(): void {
 export function isKeepAliveServiceRunning(): boolean {
   if (Platform.OS !== 'android' || !nativeModule) return false;
   try {
-    return typeof nativeModule.isKeepAliveRunning === 'function' ? !!nativeModule.isKeepAliveRunning() : false;
+    return typeof nativeModule.isPushServiceRunning === 'function' ? !!nativeModule.isPushServiceRunning() : false;
   } catch {
     return false;
   }
 }
 
+export type PushServiceStatus = { running: boolean; ws: boolean; lastError: string; lastEventAt: number };
+
+export function getKeepAliveServiceStatus(): PushServiceStatus {
+  const fallback: PushServiceStatus = { running: false, ws: false, lastError: '', lastEventAt: 0 };
+  if (Platform.OS !== 'android' || !nativeModule) return fallback;
+  try {
+    if (typeof nativeModule.getPushServiceStatus !== 'function') return fallback;
+    const raw = nativeModule.getPushServiceStatus();
+    const data = JSON.parse(String(raw || '{}'));
+    return {
+      running: !!data.running,
+      ws: !!data.ws,
+      lastError: String(data.lastError || ''),
+      lastEventAt: Number(data.lastEventAt || 0),
+    };
+  } catch {
+    return fallback;
+  }
+}
 /** 是否已拿到公共目录访问权限（Android 11+ 所有文件访问；旧系统为存储权限） */
 export function hasPublicStorageAccess(): boolean {
   if (Platform.OS !== 'android') return true;

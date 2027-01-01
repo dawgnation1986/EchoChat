@@ -41,7 +41,8 @@
         "WAKE_LOCK",
         "SYSTEM_ALERT_WINDOW",
         "FOREGROUND_SERVICE",
-        "FOREGROUND_SERVICE_SPECIAL_USE"
+        "FOREGROUND_SERVICE_SPECIAL_USE",
+        "RECEIVE_BOOT_COMPLETED"
       ],
       "softwareKeyboardLayoutMode": "resize"
     },
@@ -79,7 +80,7 @@
         "expo-notifications",
         {
           "color": "#07C160",
-          "defaultChannel": "echochat-messages"
+          "defaultChannel": "echochat-messages-v2"
         }
       ],
       [

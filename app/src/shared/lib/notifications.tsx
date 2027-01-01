@@ -1,23 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
-import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
+import { Linking, PermissionsAndroid, Platform } from 'react-native';
 
-import { Api, getToken } from './api';
+import { Api, apiBase, getToken } from './api';
 import { useAuth } from './auth';
 import { startKeepAliveService, stopKeepAliveService } from './native';
-import { addRealtimeListener } from './realtime';
 
 const CHANNEL_ID = 'echochat-messages-v2';
-const LAST_KEY = 'echox:last_unread';
 const FCM_TOKEN_KEY = 'echox:fcm_token';
 const PUSH_ENABLED_KEY = 'echox:push_enabled';
 
-type NoticePayload = { title: string; body: string; data?: Record<string, unknown> };
-
 /**
  * 前台通知处理：App 在前台时不弹系统通知（改用应用内顶部通知卡，避免双弹）；
- * 后台 / 锁屏通知由系统直接展示，不经过这里。
+ * 后台 / 锁屏通知由系统直接展示（原生前台服务负责），不经过这里。
  */
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -36,7 +33,7 @@ export async function ensureNotificationChannel(): Promise<void> {
       name: '新消息通知',
       description: '收到私信、群聊消息时提醒',
       importance: Notifications.AndroidImportance.MAX,
-      // 悬浮通知 + 声音 + 震动 + 锁屏显示内容（必须带 audioAttributes，否则原生 setSound 会抛异常导致渠道创建失败）
+      // 悬浮通知 + 声音 + 震动 + 锁屏显示内容
       sound: 'default',
       audioAttributes: {
         usage: Notifications.AndroidAudioUsage.NOTIFICATION,
@@ -66,48 +63,6 @@ export async function getNotificationPermission(): Promise<boolean> {
     return !!current.granted;
   } catch {
     return false;
-  }
-}
-
-/** 服务端 FCM 推送是否已启用（后台配置了服务账号且设备注册成功） */
-export async function serverPushActive(): Promise<boolean> {
-  try {
-    return (await AsyncStorage.getItem(PUSH_ENABLED_KEY)) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/**
- * 注册当前设备的 FCM 推送 token 到后端：
- * - 用 expo-notifications 的 getDevicePushTokenAsync() 拿原生 FCM token；
- * - 后端返回 push_enabled 表示服务端是否配好 Firebase 服务账号；
- * - 返回 null 表示暂不可用（无权限 / Web / 原生模块未初始化）。
- */
-export async function registerPushDevice(): Promise<{ token: string; pushEnabled: boolean } | null> {
-  try {
-    if (Platform.OS === 'web') return null;
-    if (!(await getNotificationPermission())) return null;
-    if (typeof Notifications.getDevicePushTokenAsync !== 'function') return null;
-    const result: any = await Promise.race([
-      Notifications.getDevicePushTokenAsync(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('push token timeout')), 8000)),
-    ]);
-    const raw = result?.data;
-    const token = typeof raw === 'string' ? raw : raw && typeof raw.token === 'string' ? raw.token : '';
-    if (!token) return null;
-    await AsyncStorage.setItem(FCM_TOKEN_KEY, token).catch(() => undefined);
-    const res = await Api.registerPushToken({
-      token,
-      platform: Platform.OS === 'ios' ? 'ios' : 'android',
-      device: Platform.OS,
-    });
-    const pushEnabled = !!res?.push_enabled;
-    await AsyncStorage.setItem(PUSH_ENABLED_KEY, pushEnabled ? '1' : '0').catch(() => undefined);
-    return { token, pushEnabled };
-  } catch {
-    // 没配 google-services.json 或设备不支持 FCM 时忽略，后续继续用 WS 本地通知兜底
-    return null;
   }
 }
 
@@ -173,7 +128,127 @@ export function openNotificationSettings(): void {
   Linking.openSettings().catch(() => undefined);
 }
 
-/** 发送一条系统本地通知（Android 指定通知渠道，点击可跳到对应聊天） */
+/** 申请加入「忽略电池优化」白名单（国产系统保活关键一步） */
+export async function requestIgnoreBatteryOptimizations(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const pkg = Constants.expoConfig?.android?.package || 'com.echochat.app';
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const IntentLauncher = require('expo-intent-launcher');
+    await IntentLauncher.startActivityAsync('android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS', {
+      data: `package:${pkg}`,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 打开厂商「自启动管理」页（小米/华为/荣耀/OPPO/vivo 等），找不到时退回应用详情页 */
+export async function openAutoStartSettings(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const pkg = Constants.expoConfig?.android?.package || 'com.echochat.app';
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const IntentLauncher = require('expo-intent-launcher');
+    const pc: any = (Platform as any).constants || {};
+    const maker = String(pc.Manufacturer || pc.Brand || '').toLowerCase();
+    const targets: { pkg: string; cls: string; action?: string }[] = [];
+    if (/xiaomi|redmi|poco/.test(maker)) {
+      targets.push({
+        pkg: 'com.miui.securitycenter',
+        cls: 'com.miui.permcenter.autostart.AutoStartManagementActivity',
+        action: 'miui.intent.action.OP_AUTO_START',
+      });
+    }
+    if (/huawei/.test(maker)) {
+      targets.push({
+        pkg: 'com.huawei.systemmanager',
+        cls: 'com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity',
+      });
+    }
+    if (/honor/.test(maker)) {
+      targets.push({
+        pkg: 'com.hihonor.systemmanager',
+        cls: 'com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity',
+      });
+    }
+    if (/oppo|realme|oneplus/.test(maker)) {
+      targets.push({
+        pkg: 'com.coloros.safecenter',
+        cls: 'com.coloros.safecenter.permission.startup.StartupAppListActivity',
+      });
+      targets.push({
+        pkg: 'com.oppo.safe',
+        cls: 'com.oppo.safe.permission.startup.StartupAppListActivity',
+      });
+    }
+    if (/vivo|iqoo/.test(maker)) {
+      targets.push({
+        pkg: 'com.vivo.permissionmanager',
+        cls: 'com.vivo.permissionmanager.activity.BgStartUpManagerActivity',
+      });
+    }
+    if (/meizu/.test(maker)) {
+      targets.push({ pkg: 'com.meizu.safe', cls: 'com.meizu.safe.permission.SmartBGActivity' });
+    }
+    for (const t of targets) {
+      try {
+        await IntentLauncher.startActivityAsync(t.action ?? 'android.intent.action.MAIN', {
+          packageName: t.pkg,
+          className: t.cls,
+        });
+        return true;
+      } catch {
+        // 该机型没有这个页面，试下一个
+      }
+    }
+    await IntentLauncher.startActivityAsync('android.settings.APPLICATION_DETAILS_SETTINGS', {
+      data: `package:${pkg}`,
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 服务端 FCM 推送是否已启用（备用方案，当前默认休眠，主要靠原生 WS 服务） */
+export async function serverPushActive(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(PUSH_ENABLED_KEY)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** 注册当前设备的 FCM 推送 token 到后端（备用；原生 WS 服务是主要通道） */
+export async function registerPushDevice(): Promise<{ token: string; pushEnabled: boolean } | null> {
+  try {
+    if (Platform.OS === 'web') return null;
+    if (!(await getNotificationPermission())) return null;
+    if (typeof Notifications.getDevicePushTokenAsync !== 'function') return null;
+    const result: any = await Promise.race([
+      Notifications.getDevicePushTokenAsync(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('push token timeout')), 8000)),
+    ]);
+    const raw = result?.data;
+    const token = typeof raw === 'string' ? raw : raw && typeof raw.token === 'string' ? raw.token : '';
+    if (!token) return null;
+    await AsyncStorage.setItem(FCM_TOKEN_KEY, token).catch(() => undefined);
+    const res = await Api.registerPushToken({
+      token,
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      device: Platform.OS,
+    });
+    const pushEnabled = !!res?.push_enabled;
+    await AsyncStorage.setItem(PUSH_ENABLED_KEY, pushEnabled ? '1' : '0').catch(() => undefined);
+    return { token, pushEnabled };
+  } catch {
+    return null;
+  }
+}
+
+/** 发送一条系统本地通知（备用；主要消息通知由原生前台服务直接发） */
 export async function pushLocalNotice(title: string, body: string, data?: Record<string, unknown>): Promise<void> {
   try {
     const content: Notifications.NotificationContentInput = {
@@ -185,7 +260,6 @@ export async function pushLocalNotice(title: string, body: string, data?: Record
       priority: Notifications.AndroidNotificationPriority.HIGH,
       vibrate: [0, 250, 200, 250],
     };
-    // Android 用带 channelId 的即时触发器；iOS 用 null 立即触发
     const trigger = Platform.OS === 'android' ? ({ channelId: CHANNEL_ID } as any) : null;
     await Notifications.scheduleNotificationAsync({ content, trigger });
   } catch {
@@ -193,155 +267,42 @@ export async function pushLocalNotice(title: string, body: string, data?: Record
   }
 }
 
-function parseTs(s?: string): number {
-  if (!s) return 0;
-  const t = Date.parse(String(s).replace(' ', 'T'));
-  return Number.isNaN(t) ? 0 : t;
-}
-
 /**
- * 消息推送监听：
- * - 完全由 WebSocket 实时事件驱动（dm_update / group_update），不做 60 秒轮询；
- * - 应用在后台（非 active）时，收到新消息立即发系统通知（标题=联系人/群名，内容=消息预览）；
- * - 应用在前台时由 MessagePopupWatcher 的顶部通知卡负责，避免系统通知+顶部卡片重复；
- * - 被静音 / 免打扰 / 已隐藏的会话不提醒。
+ * 推送入口：
+ * - 登录后启动 Android 原生前台服务（原生连 WebSocket + 拉未读 + 发系统通知，不依赖 JS 后台存活）；
+ * - 申请通知权限、建渠道；FCM token 注册保留作为海外备用；退出登录停止原生服务。
  */
 export function NotificationWatcher() {
   const { user } = useAuth();
 
-  // 登录后启动后台保活服务（Android 前台服务，不依赖代理/Google）；退出登录时停止
+  // 登录后启动原生保活推送服务；退出登录停止并清理会话
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
-    if (user) {
-      startKeepAliveService();
-    } else {
+    const token = getToken();
+    if (user && token) {
+      startKeepAliveService(token, apiBase(), user.id);
+    } else if (!user) {
       stopKeepAliveService();
     }
     return undefined;
   }, [user?.id]);
 
-  // 启动 / 登录后：建渠道 → 申请权限 → 注册 FCM 设备 token（备用）
+  // 申请权限 / 建渠道 / 备用 FCM token
   useEffect(() => {
     if (!user) return undefined;
     let alive = true;
     ensureNotificationChannel().catch(() => undefined);
     (async () => {
       const granted = await ensureNotificationPermission().catch(() => false);
-      if (granted && alive) await registerPushDevice();
+      if (!alive || !granted) return;
+      const token = getToken();
+      if (Platform.OS === 'android' && token) {
+        startKeepAliveService(token, apiBase(), user.id);
+      }
+      registerPushDevice().catch(() => undefined);
     })();
-    let tokenSub: { remove: () => void } | null = null;
-    try {
-      if (typeof Notifications.addPushTokenListener === 'function') {
-        tokenSub = Notifications.addPushTokenListener(() => {
-          registerPushDevice().catch(() => undefined);
-        });
-      }
-    } catch {
-      // 旧版原生模块没有 token 刷新监听时忽略
-    }
     return () => {
       alive = false;
-      try {
-        tokenSub?.remove();
-      } catch {
-        // 忽略
-      }
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user) return undefined;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let lastKey = '';
-
-    const notifyIfBackground = async () => {
-      if (!alive || !getToken()) return;
-      // 前台：交给应用内顶部通知卡，这里不重复弹系统通知
-      if (AppState.currentState === 'active') return;
-      // Android 走前台保活 + 本地通知（国内网络无需代理）；非 Android 才用服务端 FCM 推送避免重复
-      if (Platform.OS !== 'android' && (await serverPushActive())) return;
-      if (!(await getNotificationPermission())) return;
-      try {
-        const [dm, gr, pref] = await Promise.all([
-          Api.dmConversations().catch(() => ({ list: [] as any[] })),
-          Api.groups().catch(() => ({ list: [] as any[] })),
-          Api.conversationPrefs().catch(() => ({ list: [] as any[] })),
-        ]);
-        if (!alive) return;
-        const prefMap: Record<string, any> = {};
-        for (const p of pref.list || []) prefMap[`${p.scene}:${p.target_id}`] = p;
-
-        let best: (NoticePayload & { key: string; ts: number }) | null = null;
-        for (const d of dm.list || []) {
-          const p = prefMap[`dm:${d.user?.id}`];
-          if (p?.muted || p?.hidden || Number(d.unread || 0) <= 0) continue;
-          const ts = parseTs(d.updated_at);
-          const title = d.user?.nickname || d.user?.username || '新消息';
-          const body = d.last_message || '[新消息]';
-          const key = `dm:${d.user?.id}:${d.unread}:${body}`;
-          if (!best || ts > best.ts) {
-            best = {
-              key,
-              ts,
-              title,
-              body,
-              data: { scene: 'dm', targetId: Number(d.user?.id || 0), title },
-            };
-          }
-        }
-        for (const g of gr.list || []) {
-          const p = prefMap[`group:${g.id}`];
-          if (p?.muted || p?.hidden || g.muted || Number(g.unread || 0) <= 0) continue;
-          const ts = parseTs(g.last_time);
-          const title = g.name || '群聊';
-          const body = g.last_message || '[新消息]';
-          const key = `group:${g.id}:${g.unread}:${body}`;
-          if (!best || ts > best.ts) {
-            best = {
-              key,
-              ts,
-              title,
-              body,
-              data: { scene: 'group', targetId: Number(g.id || 0), title },
-            };
-          }
-        }
-        if (!best) return;
-        if (best.key === lastKey) return;
-        lastKey = best.key;
-        await pushLocalNotice(best.title, best.body, best.data);
-        AsyncStorage.setItem(LAST_KEY, String(best.key)).catch(() => undefined);
-      } catch {
-        // 网络异常时忽略，等下一次 WS 事件
-      }
-    };
-
-    const scheduleCheck = () => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        void notifyIfBackground();
-      }, 350);
-    };
-
-    // WebSocket 实时事件驱动（不轮询）
-    const offRealtime = addRealtimeListener((ev) => {
-      if (ev.type === 'dm_update' || ev.type === 'group_update') scheduleCheck();
-    });
-
-    const appSub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        // 回到前台清掉系统托盘里的本地消息通知（应用内已有会话列表/未读角标）
-        Notifications.dismissAllNotificationsAsync().catch(() => undefined);
-      }
-    });
-
-    return () => {
-      alive = false;
-      offRealtime();
-      appSub.remove();
-      if (timer) clearTimeout(timer);
     };
   }, [user?.id]);
 

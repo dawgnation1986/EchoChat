@@ -13,9 +13,12 @@ import { UpdatePanel, currentVersionName } from '../../lib/update';
 import {
   ensureNotificationPermission,
   getNotificationPermission,
+  openAutoStartSettings,
   openNotificationSettings,
   registerPushDevice,
+  requestIgnoreBatteryOptimizations,
 } from '../../lib/notifications';
+import { getKeepAliveServiceStatus } from '../../lib/native';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -73,6 +76,7 @@ export function SettingsScreen() {
   const { user, logout } = useAuth();
 
   const [notifyOn, setNotifyOn] = useState(false);
+  const [keepAlive, setKeepAlive] = useState({ running: false, ws: false });
   const [showPassword, setShowPassword] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -83,8 +87,26 @@ export function SettingsScreen() {
       getNotificationPermission()
         .then((ok) => setNotifyOn(ok))
         .catch(() => undefined);
+      const st = getKeepAliveServiceStatus();
+      setKeepAlive({ running: st.running, ws: st.ws });
     }, []),
   );
+
+  const onKeepAlivePress = () => {
+    if (Platform.OS === 'web') {
+      toast.show('网页端无需后台保活');
+      return;
+    }
+    Alert.alert(
+      '后台保活设置',
+      '允许 EchoChat 忽略电池优化，并在自启动管理里放行，可避免国产系统在后台冻结消息连接。',
+      [
+        { text: '忽略电池优化', onPress: () => void requestIgnoreBatteryOptimizations() },
+        { text: '自启动设置', onPress: () => void openAutoStartSettings() },
+        { text: '取消', style: 'cancel' },
+      ],
+    );
+  };
 
   const onNotificationPress = async () => {
     if (Platform.OS === 'web') {
@@ -219,6 +241,22 @@ export function SettingsScreen() {
             sub="私信、群聊消息在后台时通过系统通知提醒"
             value={Platform.OS === 'web' ? '浏览器通知' : notifyOn ? '已开启' : '未开启'}
             onPress={onNotificationPress}
+          />
+          <Row
+            icon="battery-charging-outline"
+            color="#0891B2"
+            label="后台保持连接"
+            sub="原生前台服务维持消息实时连接；国产系统建议设置电池白名单/自启动"
+            value={
+              Platform.OS === 'web'
+                ? '网页端无需'
+                : keepAlive.running
+                  ? keepAlive.ws
+                    ? '运行中'
+                    : '连接中'
+                  : '未运行'
+            }
+            onPress={onKeepAlivePress}
           />
           <Row icon="wallet-outline" color="#07C160" label="余额与充值" sub="余额与充值记录" onPress={() => navigation.navigate('Recharge')} />
           <Row icon="location-outline" color="#F97316" label="收货地址" sub="礼物收货地址管理" onPress={() => navigation.navigate('Addresses')} />
