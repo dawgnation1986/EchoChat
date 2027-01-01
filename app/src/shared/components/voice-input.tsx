@@ -27,26 +27,35 @@ export type VoiceOverlayStage = 'recording' | 'processing' | 'review';
  */
 export function VoiceHoldBar({
   pressed,
+  cancelling,
   onExit,
   onEmoji,
   onPlus,
   onPressIn,
   onPressOut,
+  onMoveChange,
   style,
 }: {
   pressed: boolean;
+  /** 手指已上滑到取消区 */
+  cancelling?: boolean;
   onExit: () => void;
   onEmoji?: () => void;
   onPlus: () => void;
   onPressIn: () => void;
-  onPressOut: () => void;
+  /** cancelled=true 表示上滑取消后松手 */
+  onPressOut: (cancelled?: boolean) => void;
+  onMoveChange?: (cancelling: boolean) => void;
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTheme();
   const { width: winW } = useWindowDimensions();
   const S = (px: number) => Math.round((px * Math.min(winW || 375, 480)) / 375);
-  const handlersRef = useRef({ onPressIn, onPressOut });
-  handlersRef.current = { onPressIn, onPressOut };
+  const thresholdRef = useRef(S(56));
+  thresholdRef.current = S(56);
+  const handlersRef = useRef({ onPressIn, onPressOut, onMoveChange });
+  handlersRef.current = { onPressIn, onPressOut, onMoveChange };
+  const cancelRef = useRef(false);
   const pan = useMemo(
     () =>
       PanResponder.create({
@@ -54,9 +63,28 @@ export function VoiceHoldBar({
         onStartShouldSetPanResponderCapture: () => true,
         onMoveShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponderCapture: () => true,
-        onPanResponderGrant: () => handlersRef.current.onPressIn(),
-        onPanResponderRelease: () => handlersRef.current.onPressOut(),
-        onPanResponderTerminate: () => handlersRef.current.onPressOut(),
+        onPanResponderGrant: () => {
+          cancelRef.current = false;
+          handlersRef.current.onPressIn();
+        },
+        onPanResponderMove: (_evt, gesture) => {
+          // 微信同款：按住说话时手指上滑超过一定距离进入取消区
+          const next = gesture.dy <= -thresholdRef.current;
+          if (next !== cancelRef.current) {
+            cancelRef.current = next;
+            handlersRef.current.onMoveChange?.(next);
+          }
+        },
+        onPanResponderRelease: () => {
+          const cancelled = cancelRef.current;
+          cancelRef.current = false;
+          handlersRef.current.onPressOut(cancelled);
+        },
+        onPanResponderTerminate: () => {
+          const cancelled = cancelRef.current;
+          cancelRef.current = false;
+          handlersRef.current.onPressOut(cancelled);
+        },
         onPanResponderTerminationRequest: () => false,
       }),
     [],
@@ -68,9 +96,18 @@ export function VoiceHoldBar({
       </Press>
       <View
         {...pan.panHandlers}
-        style={[styles.wxHoldBtn, { height: S(42), borderRadius: 4, backgroundColor: pressed ? '#DCDCDC' : '#FFFFFF' }]}
+        style={[
+          styles.wxHoldBtn,
+          {
+            height: S(42),
+            borderRadius: 4,
+            backgroundColor: cancelling && pressed ? '#FFE4E4' : pressed ? '#DCDCDC' : '#FFFFFF',
+          },
+        ]}
       >
-        <Text style={[styles.wxHoldText, { fontSize: S(16) }]}>{pressed ? '松开 发送' : '按住 说话'}</Text>
+        <Text style={[styles.wxHoldText, { fontSize: S(16), color: cancelling && pressed ? '#FA5151' : '#111111' }]}>
+          {pressed ? (cancelling ? '松开 取消' : '松开 发送') : '按住 说话'}
+        </Text>
       </View>
       {onEmoji ? (
         <Press onPress={onEmoji} hitSlop={8} style={[styles.wxIconBtn, { width: S(32), height: S(40) }]} accessibilityLabel="表情">

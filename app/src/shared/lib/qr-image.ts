@@ -3,6 +3,8 @@ import { Platform } from 'react-native';
 
 import { File, Paths } from 'expo-file-system';
 
+import { request } from './api';
+import { ensurePublicAccess } from './file-download';
 import { nativeFs } from './native';
 
 /**
@@ -183,11 +185,15 @@ export async function saveQrImage(
     }
     tmp.write(new Uint8Array(bytes));
     if (nativeFs.available) {
-      try {
-        await nativeFs.importFile(tmp.uri, `图片/${fileName}`);
-        return { ok: true, message: `已保存到 下载/EchoxDownload/图片/${fileName}` };
-      } catch {
-        // 没有存储权限时退回应用目录
+      // 公共目录需要「所有文件访问」权限，没有时拉起授权并等待用户返回
+      const granted = await ensurePublicAccess();
+      if (granted) {
+        try {
+          await nativeFs.importFile(tmp.uri, `图片/${fileName}`);
+          return { ok: true, message: `已保存到 下载/EchoxDownload/图片/${fileName}` };
+        } catch {
+          // 写入公共目录失败时退回应用目录
+        }
       }
     }
     const doc = new File(Paths.document, fileName);
@@ -201,4 +207,31 @@ export async function saveQrImage(
   } catch (error: any) {
     return { ok: false, message: error?.message || '保存图片失败' };
   }
+}
+
+/**
+ * 上传生成的二维码 PNG 图片到服务器（/api/upload/image），
+ * 用于把二维码作为「图片消息」发给好友或文件传输助手（而不是发一串文字）。
+ */
+export async function uploadQrPng(
+  value: string,
+  opts: QrImageOptions = {},
+  fileName = `echochat-qr-${Date.now()}.png`,
+): Promise<{ path: string; url: string }> {
+  const bytes = qrPngBytes(value, opts);
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    const blob = new (globalThis as any).Blob([new Uint8Array(bytes)], { type: 'image/png' });
+    (form as any).append('image', blob, fileName);
+  } else {
+    const tmp = new File(Paths.cache, fileName);
+    try {
+      if (!tmp.exists) tmp.create({ overwrite: true });
+    } catch {
+      // 已存在则直接覆盖写
+    }
+    tmp.write(new Uint8Array(bytes));
+    form.append('image', { uri: tmp.uri, name: fileName, type: 'image/png' } as any);
+  }
+  return request<{ path: string; url: string }>('/upload/image', { method: 'POST', form, timeout: 60000 });
 }

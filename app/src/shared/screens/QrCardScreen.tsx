@@ -23,7 +23,7 @@ import { useAuth } from '../lib/auth';
 import { loadContacts } from '../lib/contacts';
 import { addFavorite, favoriteQrDraft } from '../lib/favorites';
 import { userQr } from '../lib/qr';
-import { saveQrImage } from '../lib/qr-image';
+import { saveQrImage, uploadQrPng } from '../lib/qr-image';
 import { RootStackParamList } from '../navigation';
 import { Avatar, Press, TopBar, useToast } from '../components/ui';
 import { QrCode } from '../components/qr-code';
@@ -64,7 +64,8 @@ function Collapse({ open, children }: { open: boolean; children: React.ReactNode
       <View
         onLayout={(e) => {
           const nh = Math.round(e.nativeEvent.layout.height);
-          if (nh !== h) setH(nh);
+          // 折叠时外层高度为 0，Android 可能上报 0：只在测到有效高度时更新，避免 0↔真实高度来回抖动
+          if (nh > 0 && nh !== h) setH(nh);
         }}
       >
         {children}
@@ -209,17 +210,22 @@ export function QrCardScreen() {
     return `我是${user.nickname || user.username}，扫一扫下面的二维码加我为朋友：${qrValue}`;
   };
 
+  /** 转发二维码：把二维码生成 PNG 上传后作为图片消息发送（微信同款，而不是发一串文字） */
   const shareTo = async (target: { id: number; name: string; helper?: boolean }) => {
     if (!user || sendingTo) return;
-    setSendingTo(target.id);
+    const key = target.id || -1;
+    setSendingTo(key);
     try {
+      const fileName = `echochat-qr-${user.id}-${Date.now()}.png`;
+      const uploaded = await uploadQrPng(qrValue, { dark, light, scale: 12, margin: 2, level: 'H' }, fileName);
+      const intro = `我是${user.nickname || user.username}，扫一扫二维码加我为好友`;
       if (target.helper) {
-        await Api.sendFileHelper({ content: shareText() });
+        await Api.sendFileHelper({ content: intro, images: [uploaded.path] });
       } else {
-        await Api.dmSend(target.id, shareText(), []);
+        await Api.dmSend(target.id, intro, [uploaded.path]);
       }
       setShareOpen(false);
-      toast.show(`已转发给 ${target.name}`);
+      toast.show(`已发送给 ${target.name}`);
     } catch (error) {
       toast.show(error instanceof ApiError ? error.message : '转发失败，请稍后再试');
     } finally {
@@ -447,11 +453,15 @@ export function QrCardScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.contactsRow}>
               <Press onPress={() => shareTo({ id: 0, name: '文件传输助手', helper: true })} disabled={!!sendingTo}>
                 <View style={styles.contactItem}>
-                  <View style={styles.helperIcon}>
-                    <Ionicons name="swap-horizontal" size={28} color="#FFFFFF" />
+                  <View style={[styles.helperIcon, { opacity: sendingTo === -1 ? 0.5 : 1 }]}>
+                    {sendingTo === -1 ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Ionicons name="swap-horizontal" size={28} color="#FFFFFF" />
+                    )}
                   </View>
                   <Text style={styles.contactName} numberOfLines={1}>
-                    文件传输助手
+                    {sendingTo === -1 ? '发送中…' : '文件传输助手'}
                   </Text>
                 </View>
               </Press>

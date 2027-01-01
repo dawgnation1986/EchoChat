@@ -15,6 +15,7 @@ import { useOptimistic } from '../../../shared/lib/optimistic';
 import { PendingMessageRow } from '../../../shared/components/pending-message-row';
 import { uploadImageAsset } from '../../../shared/lib/upload';
 import { uploadVoice } from '../../../shared/lib/voice';
+import { saveRemoteFile } from '../../../shared/lib/file-download';
 import { addRealtimeListener } from '../../../shared/lib/realtime';
 import { timeAgo } from '../../../shared/lib/utils';
 import { Avatar, Backdrop, Empty, Loader, Press, TopBar, useToast } from '../../../shared/components/ui';
@@ -78,6 +79,7 @@ export function GroupChatScreen() {
   const { pending, sendPending } = useOptimistic();
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [downloadingFile, setDownloadingFile] = useState(0);
   const [redSendOpen, setRedSendOpen] = useState(false);
   const [packetModal, setPacketModal] = useState<{ packet: RedPacketInfo; fromName: string; fromAvatar?: string } | null>(null);
   const [forward, setForward] = useState<ForwardPayload | null>(null);
@@ -243,6 +245,18 @@ export function GroupChatScreen() {
 
   const removeLocal = (messageId: number) => setMessages((prev) => prev.filter((m) => m.id !== messageId));
 
+  /** 点击群文件：下载并保存到公共目录（Android：Download/EchoxDownload/文件/…） */
+  const downloadGroupFile = async (item: GroupMessage) => {
+    if (!item.file || downloadingFile) return;
+    setDownloadingFile(item.id);
+    try {
+      const res = await saveRemoteFile(item.file.url, item.file.name || '文件', '文件', true);
+      toast.show(res.message);
+    } finally {
+      setDownloadingFile(0);
+    }
+  };
+
   const recallMessage = async (item: GroupMessage) => {
     try {
       await Api.groupDeleteMessage(id, item.id);
@@ -316,6 +330,12 @@ export function GroupChatScreen() {
       });
     }
     if (item.file) {
+      actions.push({
+        key: 'save-file',
+        label: '保存到本地',
+        icon: 'download-outline',
+        onPress: () => void downloadGroupFile(item),
+      });
       actions.push({
         key: 'fav-file',
         label: '收藏文件',
@@ -447,19 +467,25 @@ export function GroupChatScreen() {
                       />
                     ) : item.file ? (
                       <Press
-                        onPress={() => Linking.openURL(item.file!.url).catch(() => toast.show('无法打开文件'))}
+                        onPress={() => void downloadGroupFile(item)}
                         onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
                       >
                         <View style={[styles.fileCard, { backgroundColor: t.card, borderColor: t.line }]}>
                           <View style={styles.fileIcon}>
-                            <Ionicons name="document-attach-outline" size={22} color={t.accent} />
+                            {downloadingFile === item.id ? (
+                              <ActivityIndicator size="small" color={t.accent} />
+                            ) : (
+                              <Ionicons name="document-attach-outline" size={22} color={t.accent} />
+                            )}
                           </View>
                           <View style={{ flex: 1 }}>
                             <Text style={[styles.fileName, { color: t.text }]} numberOfLines={2}>
                               {item.file.name}
                             </Text>
                             <Text style={[styles.fileMeta, { color: t.faint }]}>
-                              {String(item.file.ext || '').toUpperCase()} · {fmtFileSize(item.file.size)} · 点击下载
+                              {downloadingFile === item.id
+                                ? '正在保存到本地…'
+                                : `${String(item.file.ext || '').toUpperCase()} · ${fmtFileSize(item.file.size)} · 点击保存到本地`}
                             </Text>
                           </View>
                         </View>

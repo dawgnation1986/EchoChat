@@ -112,6 +112,10 @@ export function MessageComposer({
   const [voiceStage, setVoiceStage] = useState<'ready' | 'recording' | 'processing'>('ready');
   const voiceStageRef = useRef<'ready' | 'recording' | 'processing'>('ready');
   voiceStageRef.current = voiceStage;
+  /** 按住说话时手指上滑到取消区 */
+  const [voiceCancelling, setVoiceCancelling] = useState(false);
+  const voiceCancellingRef = useRef(false);
+  voiceCancellingRef.current = voiceCancelling;
   const recorder = useHoldRecorder();
   const recorderRef = useRef(recorder);
   recorderRef.current = recorder;
@@ -152,6 +156,7 @@ export function MessageComposer({
     cancelledRef.current = true;
     pressingRef.current = false;
     recordingRef.current = false;
+    setVoiceCancelling(false);
     clearRecTimer();
     void recorderRef.current.cancel();
   };
@@ -273,13 +278,16 @@ export function MessageComposer({
     }
     cancelledRef.current = false;
     pressingRef.current = true;
+    setVoiceCancelling(false);
     if (panel) setPanel(null);
     Keyboard.dismiss();
     void beginHoldRef.current();
   };
 
-  const holdEnd = () => {
-    void finishVoiceRef.current(false);
+  const holdEnd = (cancelled?: boolean) => {
+    setVoiceCancelling(false);
+    if (cancelled) cancelledRef.current = true;
+    void finishVoiceRef.current(!!cancelled);
   };
 
   /** 语音层上的取消/收起：立刻放弃这次录音回到「按住 说话」 */
@@ -301,11 +309,12 @@ export function MessageComposer({
       volumeRef: recorderRef.current.volumeRef,
       processingLabel: '正在发送…',
       wechat: true,
+      cancelling: voiceCancelling,
       onCancel: () => cancelVoiceRef.current(),
       onExit: () => cancelVoiceRef.current(),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isWechat, voiceMode, voiceStage]);
+  }, [isWechat, voiceMode, voiceStage, voiceCancelling]);
 
   useEffect(() => {
     return () => {
@@ -323,7 +332,10 @@ export function MessageComposer({
   useEffect(() => {
     if (Platform.OS !== 'web' || voiceStage !== 'recording') return;
     const finish = () => {
-      void finishVoiceRef.current(false);
+      const cancelled = voiceCancellingRef.current;
+      setVoiceCancelling(false);
+      if (cancelled) cancelledRef.current = true;
+      void finishVoiceRef.current(cancelled);
     };
     const w = globalThis as any;
     w.addEventListener?.('pointerup', finish);
@@ -624,6 +636,7 @@ export function MessageComposer({
             <VoiceHoldBar
               style={styles.wxHoldWrap}
               pressed={voiceStage !== 'ready'}
+              cancelling={voiceCancelling}
               onExit={() => {
                 dropRecording();
                 setVoiceStage('ready');
@@ -633,6 +646,7 @@ export function MessageComposer({
               onPlus={() => togglePanel('plus')}
               onPressIn={holdStart}
               onPressOut={holdEnd}
+              onMoveChange={(c) => setVoiceCancelling(c)}
             />
           ) : (
             <>

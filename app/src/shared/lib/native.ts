@@ -76,6 +76,7 @@ type EchoxNativeModule = {
   clearStorageCache?(): Promise<string>;
   deleteAppDataItem?(name: string): Promise<string>;
   installApkFromPath?(path: string): string;
+  openPublicFile?(rel: string): boolean;
 };
 
 export type DeviceRiskStatus = 'clean' | 'compromised' | 'unknown';
@@ -519,5 +520,15 @@ export const nativeFs = {
   async importFile(sourceUri: string, relPath: string): Promise<number> {
     if (!nativeModule) throw new Error('原生模块不可用');
     return nativeModule.fsImport(sourceUri, relPath);
+  },
+  /** 用系统应用打开公共目录 EchoxDownload 下的文件（旧版 APK 没有该方法时返回 false） */
+  openPublicFile(rel: string): boolean {
+    if (!nativeModule) return false;
+    try {
+      if (typeof nativeModule.openPublicFile !== 'function') return false;
+      return !!nativeModule.openPublicFile(rel);
+    } catch {
+      return false;
+    }
   },
 };

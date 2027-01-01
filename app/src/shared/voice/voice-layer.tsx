@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import type { MutableRefObject } from 'react';
 
@@ -18,6 +18,8 @@ type LayerState = {
   volumeRef: MutableRefObject<number>;
   processingLabel?: string;
   wechat?: boolean;
+  /** 按住说话上滑进入取消区（浮层变红提示「松开 取消」） */
+  cancelling?: boolean;
   onCancel: () => void;
   onExit: () => void;
 };
@@ -57,50 +59,46 @@ function getSnapshot() {
   return current;
 }
 
-/** 微信风按住说话录音层：半透明遮罩 + 圆形麦克风 + 「松开 发送」，不拦截手指释放/移动 */
-function WechatVoiceOverlay({ stage, processingLabel }: { stage: VoiceOverlayStage; processingLabel?: string }) {
-  const pulse = useRef(new Animated.Value(0)).current;
+/** 微信风按住说话录音层：居中深色圆角浮层（麦克风 + 计时 + 松开发送 / 上滑取消变红） */
+function WechatVoiceOverlay({
+  stage,
+  processingLabel,
+  cancelling,
+}: {
+  stage: VoiceOverlayStage;
+  processingLabel?: string;
+  cancelling?: boolean;
+}) {
+  const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     if (stage !== 'recording') return undefined;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.out(Easing.ease), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 700, easing: Easing.in(Easing.ease), useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => {
-      loop.stop();
-    };
-  }, [pulse, stage]);
+    const started = Date.now();
+    setSeconds(0);
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 250);
+    return () => clearInterval(timer);
+  }, [stage]);
+  const mm = Math.floor(seconds / 60);
+  const ss = String(seconds % 60).padStart(2, '0');
+  const cancel = !!cancelling && stage === 'recording';
   return (
     <View style={styles.wxMask} pointerEvents="none">
-      <View style={styles.wxCenter}>
+      <View style={[styles.wxBox, cancel && styles.wxBoxCancel]}>
         {stage === 'processing' ? (
           <>
-            <View style={styles.wxCircle}>
-              <ActivityIndicator size="large" color="#FFFFFF" />
-            </View>
+            <ActivityIndicator size="large" color="#FFFFFF" />
             <Text style={styles.wxHint}>{processingLabel || '正在发送…'}</Text>
           </>
         ) : (
           <>
-            <View style={styles.wxCircleWrap}>
-              <Animated.View
-                style={[
-                  styles.wxRing,
-                  {
-                    opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] }),
-                    transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }],
-                  },
-                ]}
-              />
-              <View style={styles.wxCircle}>
-                <Ionicons name="mic" size={46} color="#FFFFFF" />
-              </View>
+            <View style={[styles.wxIconCircle, cancel && styles.wxIconCircleCancel]}>
+              <Ionicons name={cancel ? 'chevron-up' : 'mic'} size={cancel ? 36 : 34} color="#FFFFFF" />
             </View>
-            <Text style={styles.wxHint}>松开 发送</Text>
-            <Text style={styles.wxSubHint}>按住说话，松开发送语音</Text>
+            <Text style={styles.wxTime}>
+              {mm}:{ss}
+            </Text>
+            <View style={styles.wxDivider} />
+            <Text style={styles.wxHint}>{cancel ? '松开 取消' : '松开 发送'}</Text>
+            <Text style={styles.wxSubHint}>{cancel ? '松手取消发送' : '手指上滑，取消发送'}</Text>
           </>
         )}
       </View>
@@ -112,7 +110,13 @@ export function VoiceLayerHost() {
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   if (!state) return null;
   if (state.wechat) {
-    return <WechatVoiceOverlay stage={state.stage} processingLabel={state.processingLabel} />;
+    return (
+      <WechatVoiceOverlay
+        stage={state.stage}
+        processingLabel={state.processingLabel}
+        cancelling={state.cancelling}
+      />
+    );
   }
   return (
     <VoiceOverlay
@@ -136,21 +140,31 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 90,
     elevation: 90,
-    backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  wxCenter: { alignItems: 'center', justifyContent: 'center' },
-  wxCircleWrap: { width: 120, height: 120, alignItems: 'center', justifyContent: 'center' },
-  wxRing: { position: 'absolute', width: 110, height: 110, borderRadius: 55, backgroundColor: 'rgba(255,255,255,0.35)' },
-  wxCircle: {
-    width: 108,
-    height: 108,
-    borderRadius: 54,
+  wxBox: {
+    width: 168,
+    minHeight: 168,
+    borderRadius: 14,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 14,
+  },
+  wxBoxCancel: { backgroundColor: '#FA5151' },
+  wxIconCircle: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     backgroundColor: 'rgba(255,255,255,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  wxHint: { color: '#FFFFFF', fontSize: 16, fontWeight: '600', marginTop: 18 },
-  wxSubHint: { color: 'rgba(255,255,255,0.7)', fontSize: 12.5, marginTop: 8 },
+  wxIconCircleCancel: { backgroundColor: 'rgba(255,255,255,0.24)' },
+  wxTime: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', marginTop: 10, fontVariant: ['tabular-nums'] },
+  wxDivider: { width: 120, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.28)', marginVertical: 10 },
+  wxHint: { color: '#FFFFFF', fontSize: 15, fontWeight: '600', marginTop: 8 },
+  wxSubHint: { color: 'rgba(255,255,255,0.78)', fontSize: 11.5, marginTop: 6 },
 });

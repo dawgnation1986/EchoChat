@@ -15,6 +15,7 @@ import { useOptimistic } from '../../shared/lib/optimistic';
 import { PendingMessageRow } from '../../shared/components/pending-message-row';
 import { uploadImageAsset } from '../../shared/lib/upload';
 import { uploadVoice } from '../../shared/lib/voice';
+import { saveRemoteFile } from '../../shared/lib/file-download';
 import { timeAgo } from '../../shared/lib/utils';
 import { Avatar, Backdrop, Empty, Loader, Press, TopBar, useToast } from '../../shared/components/ui';
 import { RichText } from '../../shared/components/rich-text';
@@ -64,6 +65,7 @@ export function FileHelperScreen() {
   const [text, setText] = useState('');
   const { pending, sendPending } = useOptimistic();
   const [uploading, setUploading] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(0);
   const [forward, setForward] = useState<ForwardPayload | null>(null);
   const pop = useMessagePopover();
   const bottomPad = Math.max(insets.bottom, 12);
@@ -183,6 +185,18 @@ export function FileHelperScreen() {
     }
   };
 
+  /** 点击文件：下载并保存到公共目录（Android：Download/EchoxDownload/文件/…；Web：浏览器下载） */
+  const downloadFile = async (item: FileHelperMessage) => {
+    if (!item.file || downloadingId) return;
+    setDownloadingId(item.id);
+    try {
+      const res = await saveRemoteFile(item.file.url, item.file.name || '文件', '文件', true);
+      toast.show(res.message);
+    } finally {
+      setDownloadingId(0);
+    }
+  };
+
   const deleteMessage = async (item: FileHelperMessage) => {
     try {
       await Api.deleteFileHelperMessage(item.id);
@@ -256,6 +270,12 @@ export function FileHelperScreen() {
       });
     }
     if (item.file) {
+      actions.push({
+        key: 'save-file',
+        label: '保存到本地',
+        icon: 'download-outline',
+        onPress: () => void downloadFile(item),
+      });
       actions.push({
         key: 'fav-file',
         label: '收藏文件',
@@ -338,19 +358,22 @@ export function FileHelperScreen() {
                 <View style={{ maxWidth: '76%', alignItems: 'flex-end' }}>
                   <Text style={styles.time}>{item.created_at ? timeAgo(item.created_at) : ''}</Text>
                   {item.file ? (
-                    <Press
-                      onPress={() => Linking.openURL(item.file!.url).catch(() => toast.show('无法打开该文件'))}
-                      onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item)}
-                    >
+                    <Press onPress={() => void downloadFile(item)} onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item)}>
                       <View style={styles.fileCard}>
                         <View style={styles.fileIcon}>
-                          <Ionicons name="document-text" size={24} color="#FFFFFF" />
+                          {downloadingId === item.id ? (
+                            <ActivityIndicator size="small" color="#FFFFFF" />
+                          ) : (
+                            <Ionicons name="document-text" size={24} color="#FFFFFF" />
+                          )}
                         </View>
                         <View style={{ flex: 1, marginLeft: 10 }}>
                           <Text style={styles.fileName} numberOfLines={2}>
                             {item.file.name || '文件'}
                           </Text>
-                          <Text style={styles.fileSize}>{fmtSize(item.file.size)}</Text>
+                          <Text style={styles.fileSize}>
+                            {downloadingId === item.id ? '正在保存到本地…' : `${fmtSize(item.file.size)} · 点击保存到本地`}
+                          </Text>
                         </View>
                       </View>
                     </Press>

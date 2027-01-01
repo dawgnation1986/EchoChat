@@ -917,6 +917,27 @@ class EchoxNativeModule : Module() {
       }
     }
 
+    /** 用系统默认应用打开公共目录 EchoxDownload 下的文件（聊天 / 文件传输助手下载后预览） */
+    Function("openPublicFile") { rel: String ->
+      try {
+        val f = publicFile(rel)
+        if (f == null || !f.isFile) {
+          false
+        } else {
+          val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".echox.fileprovider", f)
+          val mime = java.net.URLConnection.guessContentTypeFromName(f.name) ?: "*/*"
+          val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+          }
+          context.startActivity(Intent.createChooser(intent, "打开文件").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          true
+        }
+      } catch (_: Exception) {
+        false
+      }
+    }
+
     AsyncFunction("deleteAppDataItem") { name: String, promise: Promise ->
       try {
         val ctx = context
