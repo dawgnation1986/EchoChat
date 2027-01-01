@@ -69,7 +69,10 @@ export function MomentsScreen() {
   const toast = useToast();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
+  const ownerId = Number(route.params?.userId || 0);
+  const viewingOther = ownerId > 0 && (!user || ownerId !== user.id);
 
+  const [ownerProfile, setOwnerProfile] = useState<{ id: number; nickname: string; username: string; avatar: string; bio: string } | null>(null);
   const [list, setList] = useState<MomentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -96,9 +99,15 @@ export function MomentsScreen() {
   const [sendingComment, setSendingComment] = useState(false);
 
   const pullRef = useRef(0);
-  const pan = useRef(
+  const scrollYRef = useRef(0);
+  const scrollPan = useRef(
     PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2,
+      onMoveShouldSetPanResponderCapture: (_, g) => {
+        // 只有从封面区域开始、位于顶部且向下拖时才接管手势（封面下拉放大），其余交给 ScrollView / 下拉刷新
+        if (scrollYRef.current > 2) return false;
+        if (g.y0 > COVER_BASE + insets.top + 24) return false;
+        return g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx) * 1.2;
+      },
       onPanResponderMove: (_, g) => {
         const next = Math.min(COVER_MAX_PULL, Math.max(0, g.dy));
         if (Math.abs(next - pullRef.current) > 1) {
@@ -120,18 +129,38 @@ export function MomentsScreen() {
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const [d, c] = await Promise.all([
-        Api.moments(),
-        Api.momentCover().catch(() => ({ cover: '' })),
-      ]);
-      setList(d.list || []);
-      setCover(c.cover || '');
+      if (viewingOther) {
+        const [detail, d, c] = await Promise.all([
+          Api.userDetail(ownerId).catch(() => ({ user: null as any })),
+          Api.moments(ownerId),
+          Api.momentCover(ownerId).catch(() => ({ cover: '' })),
+        ]);
+        if (detail?.user) {
+          setOwnerProfile({
+            id: detail.user.id,
+            nickname: detail.user.nickname || detail.user.username,
+            username: detail.user.username,
+            avatar: detail.user.avatar || '',
+            bio: detail.user.bio || '',
+          });
+        }
+        setList((d.list || []).filter((m) => Number(m.user_id) === Number(ownerId)));
+        setCover(c.cover || '');
+      } else {
+        const [d, c] = await Promise.all([
+          Api.moments(),
+          Api.momentCover().catch(() => ({ cover: '' })),
+        ]);
+        setList(d.list || []);
+        setCover(c.cover || '');
+        setOwnerProfile(null);
+      }
     } catch (error) {
       if (!silent) toast.show(error instanceof ApiError ? error.message : '朋友圈加载失败');
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [ownerId, toast, viewingOther]);
 
   useFocusEffect(
     useCallback(() => {
@@ -301,69 +330,96 @@ export function MomentsScreen() {
 
   const contentW = Math.min(width, 480) - 16 * 2 - 44 - 10;
   const imgSize = Math.floor((contentW - 8) / 3);
-  const coverHeight = COVER_BASE + pull;
+  const coverHeight = COVER_BASE + insets.top + pull;
 
   return (
     <View style={styles.root}>
       <Backdrop />
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 24 }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#999" />}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* 封面：可下拉放大（临界 140 停止），松手回弹；点击全屏；右下角换封面 */}
-        <View style={{ height: coverHeight, backgroundColor: '#4B5563', overflow: 'hidden' }} {...pan.panHandlers}>
-          {cover ? (
-            <Image source={{ uri: cover }} style={StyleSheet.absoluteFill as any} contentFit="cover" />
-          ) : (
-            <View style={styles.coverCircle} />
-          )}
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => (cover ? setViewer(cover) : changeCover())} />
-          <View style={[styles.navRow, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
-            <Press onPress={() => navigation.goBack()} hitSlop={10}>
-              <Ionicons name="chevron-back" size={25} color="#FFFFFF" />
-            </Press>
-            <Text style={styles.navTitle}>朋友圈</Text>
-            <Press
-              onPress={() => openCompose(false)}
-              onLongPress={() => openCompose(true)}
-              delayLongPress={320}
-              hitSlop={10}
-              accessibilityLabel="发表朋友圈（单击图片视频/长按纯文字）"
-            >
-              <Ionicons name="camera-outline" size={25} color="#FFFFFF" />
-            </Press>
-          </View>
-          <Press onPress={changeCover} style={styles.coverBtn} hitSlop={6} disabled={changingCover}>
-            <View style={styles.coverBtnInner}>
-              {changingCover ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+      <View style={{ flex: 1 }} {...scrollPan.panHandlers}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 24 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#999" />}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}
+          onScroll={(e) => {
+            scrollYRef.current = e.nativeEvent.contentOffset.y;
+          }}
+        >
+          {/* 封面：手机上从封面开始向下拉放大（临界 140 停止，松手回弹）；点击全屏；自己的封面右下角可换 */}
+          <View style={{ height: coverHeight, backgroundColor: '#4B5563', overflow: 'hidden' }}>
+            {cover ? (
+              <Image source={{ uri: cover }} style={StyleSheet.absoluteFill as any} contentFit="cover" />
+            ) : (
+              <View style={styles.coverCircle} />
+            )}
+            <Pressable
+              style={StyleSheet.absoluteFill}
+              onPress={() => {
+                if (cover) setViewer(cover);
+                else if (!viewingOther) changeCover();
+              }}
+            />
+            <View style={[styles.navRow, { paddingTop: insets.top + 6 }]} pointerEvents="box-none">
+              <Press onPress={() => navigation.goBack()} hitSlop={10}>
+                <View style={styles.navBtn}>
+                  <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
+                </View>
+              </Press>
+              <Text style={styles.navTitle}>朋友圈</Text>
+              {!viewingOther ? (
+                <Press
+                  onPress={() => openCompose(false)}
+                  onLongPress={() => openCompose(true)}
+                  delayLongPress={320}
+                  hitSlop={10}
+                  accessibilityLabel="发表朋友圈（单击图片视频/长按纯文字）"
+                >
+                  <View style={styles.navBtn}>
+                    <Ionicons name="camera-outline" size={23} color="#FFFFFF" />
+                  </View>
+                </Press>
               ) : (
-                <Ionicons name="image-outline" size={13} color="#FFFFFF" />
+                <View style={{ width: 36 }} />
               )}
-              <Text style={styles.coverBtnText}>换封面</Text>
             </View>
-          </Press>
-        </View>
-
-        {/* 我的信息 */}
-        <View style={styles.meRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.meName} numberOfLines={1}>
-              {user?.nickname || '未登录'}
-            </Text>
-            <Text style={styles.meSign} numberOfLines={1}>
-              {user?.bio || '这个人很懒，什么也没留下'}
-            </Text>
+            {!viewingOther ? (
+              <Press onPress={changeCover} style={styles.coverBtn} hitSlop={6} disabled={changingCover}>
+                <View style={styles.coverBtnInner}>
+                  {changingCover ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Ionicons name="image-outline" size={13} color="#FFFFFF" />
+                  )}
+                  <Text style={styles.coverBtnText}>换封面</Text>
+                </View>
+              </Press>
+            ) : null}
           </View>
-          <Press onPress={() => (user ? navigation.navigate('QrCard') : navigation.navigate('Login'))}>
-            <View style={styles.meAvatar}>
-              <Avatar uri={user?.avatar} name={user?.nickname || '我'} size={64} />
+
+          {/* 信息行：自己显示我，看别人显示对方资料 */}
+          <View style={styles.meRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.meName} numberOfLines={1}>
+                {viewingOther ? ownerProfile?.nickname || '朋友圈' : user?.nickname || '未登录'}
+              </Text>
+              <Text style={styles.meSign} numberOfLines={1}>
+                {(viewingOther ? ownerProfile?.bio : user?.bio) || '这个人很懒，什么也没留下'}
+              </Text>
             </View>
-          </Press>
-        </View>
+            {viewingOther ? (
+              <View style={styles.meAvatar}>
+                <Avatar uri={ownerProfile?.avatar} name={ownerProfile?.nickname || '他'} size={64} />
+              </View>
+            ) : (
+              <Press onPress={() => (user ? navigation.navigate('QrCard') : navigation.navigate('Login'))}>
+                <View style={styles.meAvatar}>
+                  <Avatar uri={user?.avatar} name={user?.nickname || '我'} size={64} />
+                </View>
+              </Press>
+            )}
+          </View>
 
         {loading && list.length === 0 ? (
           <View style={{ paddingVertical: 46, alignItems: 'center' }}>
@@ -373,14 +429,18 @@ export function MomentsScreen() {
         ) : list.length === 0 ? (
           <View style={styles.emptyBox}>
             <Ionicons name="images-outline" size={46} color="#C7C7CC" />
-            <Text style={styles.emptyTitle}>还没有动态</Text>
-            <Text style={styles.emptyDesc}>单击右上角相机发图文/视频，长按只发文字</Text>
-            <Press onPress={() => openCompose(false)}>
-              <View style={styles.emptyBtn}>
-                <Ionicons name="camera" size={15} color="#FFFFFF" />
-                <Text style={styles.emptyBtnText}>发朋友圈</Text>
-              </View>
-            </Press>
+            <Text style={styles.emptyTitle}>{viewingOther ? 'TA 还没有发表过朋友圈动态' : '还没有动态'}</Text>
+            {!viewingOther ? (
+              <>
+                <Text style={styles.emptyDesc}>单击右上角相机发图文/视频，长按只发文字</Text>
+                <Press onPress={() => openCompose(false)}>
+                  <View style={styles.emptyBtn}>
+                    <Ionicons name="camera" size={15} color="#FFFFFF" />
+                    <Text style={styles.emptyBtnText}>发朋友圈</Text>
+                  </View>
+                </Press>
+              </>
+            ) : null}
           </View>
         ) : (
           list.map((item) => (
@@ -503,7 +563,8 @@ export function MomentsScreen() {
             </View>
           ))
         )}
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       {/* 发布朋友圈：单击（图文/视频）或长按（纯文字） */}
       <Modal visible={composeOpen} animationType="slide" onRequestClose={() => !publishing && setComposeOpen(false)}>
@@ -663,7 +724,8 @@ export function MomentsScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: WX.white },
   coverCircle: { position: 'absolute', right: -70, top: -90, width: 240, height: 240, borderRadius: 120, backgroundColor: 'rgba(255,255,255,0.10)' },
-  navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, height: 48 },
+  navRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingBottom: 8, minHeight: 48 },
+  navBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.28)', alignItems: 'center', justifyContent: 'center' },
   navTitle: { fontSize: 17, fontWeight: '600', color: '#FFFFFF' },
   coverBtn: { position: 'absolute', right: 12, bottom: 44, zIndex: 5, elevation: 5 },
   coverBtnInner: {

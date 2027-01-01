@@ -43,18 +43,13 @@ function api_user_profile(int $id): void
     $isFriend = false;
     if ($viewerId > 0 && $viewerId !== $id) {
         $isFollowing = social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$viewerId, $id]) > 0;
-        // 好友判定：双向关注，或存在已接受的好友申请
-        $mutual = $isFollowing && social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$id, $viewerId]) > 0;
-        if ($mutual) {
-            $isFriend = true;
-        } else {
-            try {
-                $stmt = db()->prepare('SELECT COUNT(*) AS c FROM friend_requests WHERE status = 1 AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))');
-                $stmt->execute([$viewerId, $id, $id, $viewerId]);
-                $isFriend = (int)($stmt->fetch()['c'] ?? 0) > 0;
-            } catch (Throwable $e) {
-                $isFriend = false;
-            }
+        // 好友只认真实的好友关系（已接受的好友申请）；单向关注不算联系人
+        try {
+            $stmt = db()->prepare('SELECT COUNT(*) AS c FROM friend_requests WHERE status = 1 AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))');
+            $stmt->execute([$viewerId, $id, $id, $viewerId]);
+            $isFriend = (int)($stmt->fetch()['c'] ?? 0) > 0;
+        } catch (Throwable $e) {
+            $isFriend = false;
         }
     }
 
@@ -89,8 +84,13 @@ function api_user_search(): void
         $rid = (int)$row['id'];
         $isFriend = false;
         if ($viewerId > 0 && $viewerId !== $rid) {
-            $isFriend = social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$viewerId, $rid]) > 0
-                && social_count('SELECT COUNT(*) AS c FROM follows WHERE user_id = ? AND target_id = ?', [$rid, $viewerId]) > 0;
+            try {
+                $fr = db()->prepare('SELECT COUNT(*) AS c FROM friend_requests WHERE status = 1 AND ((from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?))');
+                $fr->execute([$viewerId, $rid, $rid, $viewerId]);
+                $isFriend = (int)($fr->fetch()['c'] ?? 0) > 0;
+            } catch (Throwable $e) {
+                $isFriend = false;
+            }
         }
         $item['is_friend'] = $isFriend;
         $out[] = $item;

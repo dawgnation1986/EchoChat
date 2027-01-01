@@ -550,6 +550,17 @@ export type MomentItem = {
   user: { id: number; nickname: string; username: string; avatar: string };
 };
 
+export type FileHelperMessage = {
+  id: number;
+  user_id: number;
+  content: string;
+  images: string[];
+  voice: { path: string; url: string; duration: number } | null;
+  type: string;
+  file?: { name: string; size: number; path: string; url: string } | null;
+  created_at: string;
+};
+
 export type Goods = {
   id: number;
   name: string;
@@ -1674,12 +1685,19 @@ export const Api = {
   declineFriendRequest: (id: number) =>
     request<{ id: number; status: number }>(`/friends/requests/${id}/decline`, { method: 'POST' }),
 
-  moments: () => request<{ list: MomentItem[] }>('/moments'),
+  friendsList: () => request<{ list: User[] }>('/friends/list'),
+  fileHelperList: () => request<{ list: FileHelperMessage[] }>('/file-helper'),
+  uploadFile: (form: FormData) =>
+    request<{ path: string; url: string; name: string; size: number }>('/upload/file', { method: 'POST', form, timeout: 120000 }),
+  sendFileHelper: (payload: { content?: string; images?: string[]; voice?: { path: string; duration: number }; file_path?: string; file_name?: string; file_size?: number }) =>
+    request<{ message: FileHelperMessage }>('/file-helper', { method: 'POST', body: payload }),
+  clearFileHelper: () => request('/file-helper', { method: 'DELETE' }),
+  moments: (userId = 0) => request<{ list: MomentItem[] }>(`/moments${userId ? `?user_id=${userId}` : ''}`),
   createMoment: (payload: { content: string; images?: string[]; video?: string; location?: string }) =>
     request<{ id: number }>('/moments', { method: 'POST', body: payload }),
   uploadVideo: (form: FormData) =>
     request<{ path: string; url: string }>('/upload/video', { method: 'POST', form, timeout: 120000 }),
-  momentCover: () => request<{ cover: string }>('/moments/cover'),
+  momentCover: (userId = 0) => request<{ cover: string }>(`/moments/cover${userId ? `?user_id=${userId}` : ''}`),
   setMomentCover: (cover: string) => request<{ cover: string }>('/moments/cover', { method: 'POST', body: { cover } }),
   likeMoment: (id: number) =>
     request<{ liked: boolean; likes_count: number }>(`/moments/${id}/like`, { method: 'POST' }),

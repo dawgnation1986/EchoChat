@@ -27,7 +27,7 @@ type Nav = NativeStackNavigationProp<RootStackParamList>;
 
 type Conv = {
   key: string;
-  scene: 'public' | 'dm' | 'group';
+  scene: 'public' | 'helper' | 'dm' | 'group';
   targetId: number;
   name: string;
   sub?: string;
@@ -181,6 +181,21 @@ export function MessagesScreen() {
       unreadMark: false,
       isPublic: true,
     });
+    list.push({
+      key: 'helper',
+      scene: 'helper',
+      targetId: 0,
+      name: '文件传输助手',
+      avatar: '',
+      preview: '文件和消息的临时中转站',
+      time: '',
+      updatedTs: Number.MAX_SAFE_INTEGER - 1,
+      unread: 0,
+      pinned: true,
+      muted: false,
+      hidden: false,
+      unreadMark: false,
+    });
     for (const g of groups) {
       const pref = prefs[`group:${g.id}`];
       const lastTs = parseTs(g.last_time);
@@ -228,7 +243,7 @@ export function MessagesScreen() {
   const visibleConvs = useMemo(() => {
     const kw = query.trim().toLowerCase();
     const filtered = convs.filter((c) => {
-      if (!c.isPublic && c.hidden) return false;
+      if (!c.isPublic && c.scene !== 'helper' && c.hidden) return false;
       if (!kw) return true;
       return (
         c.name.toLowerCase().includes(kw) ||
@@ -236,15 +251,16 @@ export function MessagesScreen() {
         c.preview.toLowerCase().includes(kw)
       );
     });
+    const rank = (c: Conv) => (c.scene === 'public' ? 0 : c.scene === 'helper' ? 1 : 2);
     return filtered.sort((a, b) => {
-      if (a.isPublic !== b.isPublic) return a.isPublic ? -1 : 1;
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
       if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
       return b.updatedTs - a.updatedTs;
     });
   }, [convs, query]);
 
   const totalUnread = useMemo(
-    () => convs.filter((c) => !c.isPublic && !c.hidden && !c.muted).reduce((sum, c) => sum + (c.unread || 0), 0),
+    () => convs.filter((c) => c.scene !== 'public' && c.scene !== 'helper' && !c.hidden && !c.muted).reduce((sum, c) => sum + (c.unread || 0), 0),
     [convs],
   );
 
@@ -255,6 +271,7 @@ export function MessagesScreen() {
       );
     }
     if (c.scene === 'public') navigation.navigate('Chat');
+    else if (c.scene === 'helper') navigation.navigate('FileHelper');
     else if (c.scene === 'group') navigation.navigate('GroupChat', { id: c.targetId });
     else navigation.navigate('DM', { id: c.targetId, nickname: c.name });
   };
@@ -392,7 +409,7 @@ export function MessagesScreen() {
                   <Press
                     key={c.key}
                     onPress={() => openConv(c)}
-                    onLongPress={c.isPublic ? undefined : () => openMenu(c)}
+                    onLongPress={c.isPublic || c.scene === 'helper' ? undefined : () => openMenu(c)}
                     delayLongPress={320}
                     style={{ backgroundColor: c.pinned && !c.isPublic ? WX.pinnedBg : WX.rowBg }}
                   >
@@ -400,6 +417,10 @@ export function MessagesScreen() {
                       {c.isPublic ? (
                         <View style={[styles.avatar, styles.publicAvatar]}>
                           <Ionicons name="chatbubbles" size={26} color="#FFFFFF" />
+                        </View>
+                      ) : c.scene === 'helper' ? (
+                        <View style={[styles.avatar, { backgroundColor: '#07C160', alignItems: 'center', justifyContent: 'center' }]}>
+                          <Ionicons name="document-text" size={24} color="#FFFFFF" />
                         </View>
                       ) : (
                         <Avatar uri={c.avatar} name={c.name} size={48} />

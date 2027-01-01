@@ -36,6 +36,7 @@ require __DIR__ . '/api/gift.php';
 require __DIR__ . '/api/plugins.php';
 require __DIR__ . '/api/moments.php';
 require __DIR__ . '/api/friends.php';
+require __DIR__ . '/api/file_helper.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -149,6 +150,7 @@ $routes = [
     ['GET', '/purchases', 'api_purchase_list'],
 
     ['GET', '/users/search', 'api_user_search'],
+    ['GET', '/friends/list', 'api_friend_list'],
     ['GET', '/friends/requests', 'api_friend_requests'],
     ['POST', '/friends/requests', 'api_friend_request_send'],
     ['POST', '/friends/requests/{id}/accept', 'api_friend_request_accept'],
@@ -211,10 +213,14 @@ $routes = [
     ['GET', '/plugins/detail', 'api_plugin_detail'],
     ['GET', '/plugins/bundle', 'api_plugin_bundle'],
     ['POST', '/plugins/key', 'api_plugin_key'],
+    ['GET', '/file-helper', 'api_file_helper_list'],
+    ['POST', '/file-helper', 'api_file_helper_send'],
+    ['DELETE', '/file-helper', 'api_file_helper_clear'],
     ['GET', '/moments', 'api_moments_feed'],
     ['GET', '/moments/cover', 'api_moment_cover_get'],
     ['POST', '/moments/cover', 'api_moment_cover_set'],
     ['POST', '/upload/video', 'api_moment_upload_video'],
+    ['POST', '/upload/file', 'api_upload_chat_file'],
     ['POST', '/moments', 'api_moment_create'],
     ['POST', '/moments/{id}/like', 'api_moment_like'],
     ['POST', '/moments/{id}/comment', 'api_moment_comment'],

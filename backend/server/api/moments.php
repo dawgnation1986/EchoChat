@@ -49,11 +49,22 @@ function api_moments_feed(): void
 {
     $viewer = current_user();
     $viewerId = $viewer ? (int)$viewer['id'] : 0;
-    $rows = db()->query(
-        'SELECT m.*, u.nickname, u.username, u.avatar
-         FROM moments m LEFT JOIN users u ON u.id = m.user_id
-         ORDER BY m.id DESC LIMIT 100'
-    )->fetchAll();
+    $filterUid = int_input('user_id', 0);
+    if ($filterUid > 0) {
+        $stmt = db()->prepare(
+            'SELECT m.*, u.nickname, u.username, u.avatar
+             FROM moments m LEFT JOIN users u ON u.id = m.user_id
+             WHERE m.user_id = ? ORDER BY m.id DESC LIMIT 100'
+        );
+        $stmt->execute([$filterUid]);
+        $rows = $stmt->fetchAll();
+    } else {
+        $rows = db()->query(
+            'SELECT m.*, u.nickname, u.username, u.avatar
+             FROM moments m LEFT JOIN users u ON u.id = m.user_id
+             ORDER BY m.id DESC LIMIT 100'
+        )->fetchAll();
+    }
     $ids = array_map(static fn($r) => (int)$r['id'], $rows);
     $likeMap = [];
     $likedSet = [];
@@ -184,12 +195,16 @@ function api_moment_delete(int $id): void
 /** GET /moments/cover —— 我的朋友圈封面 */
 function api_moment_cover_get(): void
 {
-    $user = current_user();
-    if (!$user) {
-        json_ok(['cover' => '']);
+    $target = int_input('user_id', 0);
+    if ($target <= 0) {
+        $user = current_user();
+        if (!$user) {
+            json_ok(['cover' => '']);
+        }
+        $target = (int)$user['id'];
     }
     $stmt = db()->prepare('SELECT moment_cover FROM users WHERE id = ? LIMIT 1');
-    $stmt->execute([(int)$user['id']]);
+    $stmt->execute([$target]);
     $cover = (string)($stmt->fetch()['moment_cover'] ?? '');
     json_ok(['cover' => $cover !== '' ? upload_url($cover) : '']);
 }

@@ -35,6 +35,7 @@ import { WalletScreen } from './screens/account/WalletScreen';
 import { CustomEmojiScreen } from './screens/account/CustomEmojiScreen';
 import { GiftMallScreen } from '../forum/screens/GiftMallScreen';
 import { MomentsScreen } from '../forum/screens/MomentsScreen';
+import { FileHelperScreen } from '../forum/screens/FileHelperScreen';
 import { ComingScreen } from './screens/ComingScreen';
 import { GroupListScreen } from '../forum/screens/groups/GroupListScreen';
 import { CreateGroupScreen } from '../forum/screens/groups/CreateGroupScreen';
@@ -91,7 +92,8 @@ export type RootStackParamList = {
   Wallet: undefined;
   CustomEmoji: undefined;
   GiftMall: undefined;
-  Moments: { from?: keyof TabParamList } | undefined;
+  Moments: { from?: keyof TabParamList; userId?: number } | undefined;
+  FileHelper: undefined;
   Coming: { title: string; icon?: string; desc?: string };
   ChatGroups: undefined;
   CreateGroup: undefined;
@@ -274,6 +276,7 @@ export function AppNavigator() {
         <Stack.Screen name="CustomEmoji" component={CustomEmojiScreen} />
         <Stack.Screen name="GiftMall" component={GiftMallScreen} />
         <Stack.Screen name="Moments" component={MomentsScreen} />
+        <Stack.Screen name="FileHelper" component={FileHelperScreen} />
         <Stack.Screen name="Coming" component={ComingScreen} />
         <Stack.Screen name="ChatGroups" component={GroupListScreen} />
         <Stack.Screen name="CreateGroup" component={CreateGroupScreen} />

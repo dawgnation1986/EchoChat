@@ -44,7 +44,7 @@ export function UserProfileScreen({ route }: Props) {
       const [detail, social, feed] = await Promise.all([
         Api.userDetail(id),
         Api.userProfile(id),
-        Api.moments().catch(() => ({ list: [] as MomentItem[] })),
+        Api.moments(id).catch(() => ({ list: [] as MomentItem[] })),
       ]);
       setProfile(detail.user as User);
       setIsSelf(social.is_self);
@@ -209,8 +209,15 @@ export function UserProfileScreen({ route }: Props) {
 
         <View style={styles.gap} />
 
-        {/* 朋友圈 */}
-        <Press onPress={() => navigation.navigate('Moments', { from: 'Discover' })}>
+        {/* 朋友圈：点进去看对方的朋友圈（封面/资料/动态都是对方的） */}
+        <Press
+          onPress={() =>
+            navigation.navigate(
+              'Moments',
+              mine ? { from: 'Profile' } : { userId: id, from: 'Discover' },
+            )
+          }
+        >
           <View style={styles.section}>
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>朋友圈</Text>

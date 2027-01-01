@@ -166,7 +166,7 @@ export function ContactsScreen() {
               <Empty
                 icon="people-outline"
                 title={keyword ? '没有找到相关联系人' : '还没有联系人'}
-                desc={keyword ? '换个关键字试试' : '去添加朋友或关注更多人'}
+                desc={keyword ? '换个关键字试试' : '去添加朋友，对方接受申请后会出现在通讯录'}
                 actionLabel="添加朋友"
                 onAction={() => navigation.navigate('AddFriend')}
               />

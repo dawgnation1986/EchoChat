@@ -133,3 +133,28 @@ function api_friend_request_decline(int $id): void
     db()->prepare('UPDATE friend_requests SET status = 2, updated_at = NOW() WHERE id = ?')->execute([$id]);
     json_ok(['id' => $id, 'status' => 2], '已拒绝');
 }
+
+
+/** GET /friends/list —— 我的联系人（仅已接受的好友申请，单向关注不算好友） */
+function api_friend_list(): void
+{
+    $user = require_user();
+    $uid = (int)$user['id'];
+    $ids = [];
+    $stmt = db()->prepare('SELECT from_id, to_id FROM friend_requests WHERE status = 1 AND (from_id = ? OR to_id = ?) ORDER BY id DESC');
+    $stmt->execute([$uid, $uid]);
+    foreach ($stmt->fetchAll() as $row) {
+        $other = (int)$row['from_id'] === $uid ? (int)$row['to_id'] : (int)$row['from_id'];
+        if ($other > 0 && $other !== $uid) $ids[$other] = true;
+    }
+    $list = [];
+    if ($ids) {
+        $idArr = array_keys($ids);
+        $in = implode(',', array_fill(0, count($idArr), '?'));
+        $u = db()->prepare('SELECT * FROM users WHERE id IN (' . $in . ') AND status = 1');
+        $u->execute($idArr);
+        foreach ($u->fetchAll() as $row) $list[] = user_brief($row);
+        usort($list, static fn($a, $b) => strcmp((string)($a['nickname'] ?? ''), (string)($b['nickname'] ?? '')));
+    }
+    json_ok(['list' => $list]);
+}
