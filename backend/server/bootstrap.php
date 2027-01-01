@@ -635,7 +635,7 @@ function content_images_normalize($raw, int $max = 6): array
         }
         if (preg_match('#^https?://#i', $item)) {
             $out[] = $item;
-        } elseif (preg_match('#^forum/[A-Za-z0-9_\-./]+$#', $item) && strpos($item, '..') === false) {
+        } elseif (preg_match('#^(forum|qr)/[A-Za-z0-9_\-./]+$#', $item) && strpos($item, '..') === false) {
             $out[] = $item;
         }
         if (count($out) >= $max) {
