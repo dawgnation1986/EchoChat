@@ -1249,7 +1249,7 @@ export const Api = {
   captcha: () => request<{ key: string; image: string }>('/auth/captcha', { method: 'POST' }),
 
   authConfig: () => request<AuthConfig>('/auth/config'),
-  sendEmailCode: (email: string, purpose: 'register' | 'bind' | 'login') =>
+  sendEmailCode: (email: string, purpose: 'register' | 'bind' | 'login' | 'reset') =>
     request<{ email: string; expires_in: number; interval: number }>('/email/send-code', {
       method: 'POST',
       body: { email, purpose },
@@ -1259,6 +1259,8 @@ export const Api = {
     request<{ user: User }>('/email/bind', { method: 'POST', body: { email, code } }),
   emailLogin: (email: string, code: string) =>
     request<{ token: string; user: User }>('/auth/email-login', { method: 'POST', body: { email, code } }),
+  resetPassword: (email: string, code: string, newPassword: string) =>
+    request('/auth/reset-password', { method: 'POST', body: { email, code, new_password: newPassword } }),
 
   register: (payload: {
     username?: string;

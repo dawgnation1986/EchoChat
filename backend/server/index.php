@@ -155,6 +155,7 @@ $routes = [
     ['POST', '/email/send-code', 'api_email_send_code'],
     ['POST', '/email/bind', 'api_email_bind'],
     ['POST', '/auth/email-login', 'api_email_login'],
+    ['POST', '/auth/reset-password', 'api_password_reset'],
     ['GET', '/friends/list', 'api_friend_list'],
     ['GET', '/friends/requests', 'api_friend_requests'],
     ['POST', '/friends/requests', 'api_friend_request_send'],

@@ -150,7 +150,7 @@ function api_email_send_code(): void
     }
     $email = strtolower(trim((string)input('email', '')));
     $purpose = (string)input('purpose', 'register');
-    if (!in_array($purpose, ['register', 'bind', 'login'], true)) {
+    if (!in_array($purpose, ['register', 'bind', 'login', 'reset'], true)) {
         json_fail('验证码用途不正确');
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -162,9 +162,9 @@ function api_email_send_code(): void
     if ($purpose === 'register' && $exists) {
         json_fail('该邮箱已被注册，请直接登录或更换邮箱');
     }
-    if ($purpose === 'login') {
+    if ($purpose === 'login' || $purpose === 'reset') {
         if (!$exists || (int)$exists['status'] !== 1) {
-            json_fail('该邮箱尚未注册或账号已被封禁');
+            json_fail($purpose === 'reset' ? '该邮箱尚未注册或账号已被封禁' : '该邮箱尚未注册或账号已被封禁');
         }
     }
     if ($purpose === 'bind') {
@@ -196,7 +196,7 @@ function api_email_send_code(): void
         log_line('email_code save fail: ' . $e->getMessage());
         json_fail('验证码生成失败，请稍后重试');
     }
-    $titleMap = ['register' => '注册 EchoChat', 'bind' => '绑定邮箱', 'login' => '登录 EchoChat'];
+    $titleMap = ['register' => '注册 EchoChat', 'bind' => '绑定邮箱', 'login' => '登录 EchoChat', 'reset' => '重置登录密码'];
     $title = $titleMap[$purpose] ?? '邮箱验证';
     $subject = 'EchoChat 邮箱验证码';
     $name = trim((string)($user['nickname'] ?? '')) ?: '用户';
@@ -318,4 +318,47 @@ function api_email_login(): void
         'token' => issue_token($uid),
         'user' => user_self($fresh->fetch()),
     ], '欢迎回来');
+}
+
+
+/** POST /auth/reset-password —— 忘记密码：邮箱验证码重置登录密码 */
+function api_password_reset(): void
+{
+    if (!email_verify_enabled()) {
+        json_fail('管理员暂未开启邮箱验证功能');
+    }
+    $email = strtolower(trim((string)input('email', '')));
+    $code = (string)input('code', '');
+    $password = (string)input('new_password', '');
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        json_fail('请输入正确的邮箱地址');
+    }
+    if (strlen($password) < 6) {
+        json_fail('新密码至少 6 位');
+    }
+    if (strlen($password) > 64) {
+        json_fail('新密码太长');
+    }
+    [$ok, $msg] = email_code_verify($email, 'reset', $code);
+    if (!$ok) {
+        json_fail($msg);
+    }
+    $stmt = db()->prepare('SELECT * FROM users WHERE email = ? LIMIT 1');
+    $stmt->execute([$email]);
+    $user = $stmt->fetch();
+    if (!$user) {
+        json_fail('该邮箱尚未注册或账号已被封禁');
+    }
+    if ((int)$user['status'] !== 1) {
+        json_fail('该账号已被封禁，无法重置密码', 403, 403);
+    }
+    $uid = (int)$user['id'];
+    db()->prepare('UPDATE users SET password = ? WHERE id = ?')->execute([password_hash($password, PASSWORD_DEFAULT), $uid]);
+    // 重置密码后让该账号所有旧登录态失效，需要用新密码重新登录
+    try {
+        db()->prepare('DELETE FROM tokens WHERE user_id = ?')->execute([$uid]);
+    } catch (Throwable $e) {
+        // 忽略 token 清理失败
+    }
+    json_ok(null, '密码已重置，请使用新密码登录');
 }

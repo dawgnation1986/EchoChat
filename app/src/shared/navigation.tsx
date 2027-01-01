@@ -33,6 +33,7 @@ import { QrScanScreen } from './screens/QrScanScreen';
 import { QrCardScreen } from './screens/QrCardScreen';
 import { WalletScreen } from './screens/account/WalletScreen';
 import { BindEmailScreen } from './screens/account/BindEmailScreen';
+import { ForgotPasswordScreen } from './screens/account/ForgotPasswordScreen';
 import { CustomEmojiScreen } from './screens/account/CustomEmojiScreen';
 import { GiftMallScreen } from '../forum/screens/GiftMallScreen';
 import { MomentsScreen } from '../forum/screens/MomentsScreen';
@@ -92,6 +93,7 @@ export type RootStackParamList = {
   QrCard: undefined;
   Wallet: undefined;
   BindEmail: undefined;
+  ForgotPassword: undefined;
   CustomEmoji: undefined;
   GiftMall: undefined;
   Moments: { from?: keyof TabParamList; userId?: number } | undefined;
@@ -276,6 +278,7 @@ export function AppNavigator() {
         <Stack.Screen name="QrCard" component={QrCardScreen} />
         <Stack.Screen name="Wallet" component={WalletScreen} />
         <Stack.Screen name="BindEmail" component={BindEmailScreen} />
+        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
         <Stack.Screen name="CustomEmoji" component={CustomEmojiScreen} />
         <Stack.Screen name="GiftMall" component={GiftMallScreen} />
         <Stack.Screen name="Moments" component={MomentsScreen} />

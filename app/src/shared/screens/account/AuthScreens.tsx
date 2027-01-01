@@ -273,6 +273,12 @@ export function LoginScreen() {
             </Press>
           </View>
 
+          <View style={styles.forgotRow}>
+            <Press onPress={() => navigation.navigate('ForgotPassword')} hitSlop={6}>
+              <Text style={styles.forgotLink}>忘记密码？</Text>
+            </Press>
+          </View>
+
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>还没有账号？</Text>
             <Press onPress={() => navigation.navigate('Register')} hitSlop={6}>
@@ -495,6 +501,8 @@ const styles = StyleSheet.create({
   btn: { height: 46, borderRadius: 8, backgroundColor: WX.green, alignItems: 'center', justifyContent: 'center' },
   btnText: { color: '#FFFFFF', fontSize: 16.5, fontWeight: '600' },
   agree: { fontSize: 12, color: WX.sub, textAlign: 'center', marginTop: 14, paddingHorizontal: 30, lineHeight: 18 },
+  forgotRow: { alignItems: 'flex-end', paddingHorizontal: 18, marginTop: 12 },
+  forgotLink: { fontSize: 13.5, color: WX.link, fontWeight: '500' },
   footerRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 22 },
   footerText: { fontSize: 14, color: WX.sub },
   footerLink: { fontSize: 14, color: WX.link, fontWeight: '500' },
