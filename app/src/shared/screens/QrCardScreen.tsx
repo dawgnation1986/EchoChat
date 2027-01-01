@@ -23,7 +23,8 @@ import { useAuth } from '../lib/auth';
 import { loadContacts } from '../lib/contacts';
 import { addFavorite, favoriteQrDraft } from '../lib/favorites';
 import { userQr } from '../lib/qr';
-import { saveQrImage, uploadQrPng } from '../lib/qr-image';
+import { saveRemoteFile } from '../lib/file-download';
+import { qrPngBase64 } from '../lib/qr-image';
 import { RootStackParamList } from '../navigation';
 import { Avatar, Press, TopBar, useToast } from '../components/ui';
 import { QrCode } from '../components/qr-code';
@@ -148,6 +149,7 @@ export function QrCardScreen() {
   const [contacts, setContacts] = useState<User[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [sendingTo, setSendingTo] = useState(0);
+  const sendingRef = useRef(false);
 
   // 二维码样式 / 备注 / 重置标识
   const [seed, setSeed] = useState('');
@@ -210,45 +212,48 @@ export function QrCardScreen() {
     return `我是${user.nickname || user.username}，扫一扫下面的二维码加我为朋友：${qrValue}`;
   };
 
-  /** 转发二维码：把二维码生成 PNG 上传后作为图片消息发送（微信同款，而不是发一串文字） */
+  /** 让后端合成微信同款二维码名片图（头像 + 昵称 + 签名 + 二维码 + 底部提示），返回服务器图片 */
+  const buildQrCard = async (opts?: { dark?: string; light?: string; note?: string }) => {
+    const d = opts?.dark || dark;
+    const l = opts?.light || light;
+    const n = (opts?.note ?? note).trim() || '扫二维码，添加我为朋友。';
+    const qr_png = qrPngBase64(qrValue, { dark: d, light: l, scale: 10, margin: 2, level: 'H' });
+    return Api.userQrCard({ qr_png, note: n });
+  };
+
+  /** 转发二维码：发送名片图（只发一条图片消息，不再附带文字消息） */
   const shareTo = async (target: { id: number; name: string; helper?: boolean }) => {
-    if (!user || sendingTo) return;
-    const key = target.id || -1;
-    setSendingTo(key);
+    if (!user || sendingRef.current) return;
+    sendingRef.current = true;
+    setSendingTo(target.id || -1);
     try {
-      const fileName = `echochat-qr-${user.id}-${Date.now()}.png`;
-      const uploaded = await uploadQrPng(qrValue, { dark, light, scale: 12, margin: 2, level: 'H' }, fileName);
-      const intro = `我是${user.nickname || user.username}，扫一扫二维码加我为好友`;
+      const card = await buildQrCard();
       if (target.helper) {
-        await Api.sendFileHelper({ content: intro, images: [uploaded.path] });
+        await Api.sendFileHelper({ images: [card.path] });
       } else {
-        await Api.dmSend(target.id, intro, [uploaded.path]);
+        await Api.dmSend(target.id, '', [card.path]);
       }
       setShareOpen(false);
       toast.show(`已发送给 ${target.name}`);
     } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '转发失败，请稍后再试');
+      toast.show(error instanceof ApiError ? error.message : '发送失败，请稍后再试');
     } finally {
+      sendingRef.current = false;
       setSendingTo(0);
     }
   };
 
-  /** 保存二维码图片（根据当前颜色 / 备注生成 PNG） */
-  const saveQrPicture = async (opts?: { dark?: string; light?: string; lightName?: string }) => {
+  /** 保存名片图片：后端合成名片图后下载到本地（Android 公共目录 下载/EchoxDownload/图片/） */
+  const saveQrPicture = async (opts?: { dark?: string; light?: string; note?: string }) => {
     if (!user || saving) return;
     setSaving(true);
     try {
-      const d = opts?.dark || dark;
-      const l = opts?.light || light;
+      const card = await buildQrCard(opts);
       const safeName = String(user.username || user.id).replace(/[^A-Za-z0-9_-]/g, '');
-      const res = await saveQrImage(
-        qrValue,
-        { dark: d, light: l, scale: 12, margin: 2, level: 'H' },
-        `echochat-qr-${safeName}-${Date.now()}.png`,
-      );
+      const res = await saveRemoteFile(card.url, `echochat-qr-${safeName}.png`, '图片', false);
       toast.show(res.message);
     } catch (error: any) {
-      toast.show(error?.message || '保存图片失败');
+      toast.show(error instanceof ApiError ? error.message : error?.message || '保存图片失败');
     } finally {
       setSaving(false);
     }
@@ -579,7 +584,7 @@ export function QrCardScreen() {
             <Press
               onPress={async () => {
                 applyEditor();
-                await saveQrPicture({ dark: editDark, light: editLight });
+                await saveQrPicture({ dark: editDark, light: editLight, note: editNote });
                 setEditorOpen(false);
               }}
               disabled={saving}

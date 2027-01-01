@@ -1750,6 +1750,8 @@ export const Api = {
   deleteFavorite: (id: number) => request(`/favorites/${id}`, { method: 'DELETE' }),
   userQrSeed: () => request<{ seed: string }>('/user/qr'),
   resetUserQr: () => request<{ seed: string }>('/user/qr-reset', { method: 'POST' }),
+  userQrCard: (payload: { qr_png: string; note?: string }) =>
+    request<{ path: string; url: string }>('/user/qr-card', { method: 'POST', body: payload }),
   verifyUserQr: (userId: number, seed: string) =>
     request<{ valid: boolean; reason?: string }>(
       `/user/qr/verify?user_id=${userId}&seed=${encodeURIComponent(seed)}`,

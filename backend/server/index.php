@@ -39,6 +39,7 @@ require __DIR__ . '/api/friends.php';
 require __DIR__ . '/api/file_helper.php';
 require __DIR__ . '/api/email.php';
 require __DIR__ . '/api/favorites.php';
+require __DIR__ . '/api/qr_card.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -225,6 +226,7 @@ $routes = [
     ['DELETE', '/file-helper', 'api_file_helper_clear'],
     ['DELETE', '/file-helper/messages/{id}', 'api_file_helper_delete'],
     ['GET', '/user/qr', 'api_user_qr_get'],
+    ['POST', '/user/qr-card', 'api_user_qr_card'],
     ['POST', '/user/qr-reset', 'api_user_qr_reset'],
     ['GET', '/user/qr/verify', 'api_user_qr_verify'],
     ['GET', '/moments', 'api_moments_feed'],
