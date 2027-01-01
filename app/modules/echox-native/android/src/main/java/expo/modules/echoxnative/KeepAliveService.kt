@@ -2,6 +2,7 @@ package expo.modules.echoxnative
 
 import android.Manifest
 import android.app.ActivityManager
+import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import okhttp3.OkHttpClient
@@ -67,6 +69,11 @@ class KeepAliveService : Service() {
 
     @Volatile
     var lastEventAt: Long = 0L
+
+    /** 最近任务被划掉后开启的看门狗：定时唤醒服务，尽量弥补部分 ROM 划卡即冻结的问题 */
+    @Volatile
+    private var watchdogActive: Boolean = false
+    private const val WATCHDOG_INTERVAL_MS = 60_000L
 
     fun start(ctx: Context, token: String, baseUrl: String, uid: Int) {
       try {
@@ -163,6 +170,10 @@ class KeepAliveService : Service() {
   override fun onCreate() {
     super.onCreate()
     running = true
+    try {
+      AppVisibility.ensureRegistered(application, isForegroundByImportance())
+    } catch (_: Exception) {
+    }
     ensureForeground()
   }
 
@@ -176,7 +187,12 @@ class KeepAliveService : Service() {
       val u = intent.getIntExtra(EXTRA_UID, 0)
       if (t.isNotEmpty() && b.isNotEmpty()) {
         prefs.edit().putString(KEY_TOKEN, t).putString(KEY_BASE, b).putInt(KEY_UID, u).apply()
+        // App 主动启动（用户打开/登录）时结束看门狗模式
+        watchdogActive = false
       }
+    }
+    if (watchdogActive) {
+      scheduleWatchdog(WATCHDOG_INTERVAL_MS)
     }
     token = prefs.getString(KEY_TOKEN, "") ?: ""
     baseUrl = prefs.getString(KEY_BASE, "") ?: ""
@@ -198,8 +214,25 @@ class KeepAliveService : Service() {
     return START_STICKY
   }
 
+  override fun onTaskRemoved(rootIntent: Intent?) {
+    super.onTaskRemoved(rootIntent)
+    // 从最近任务划掉 App：服务按 stopWithTask=false 继续存活；
+    // 这里主动重连 WS，并启用 AlarmManager 看门狗，部分 ROM 会冻结/顺带杀进程时能尽快拉起。
+    if (shouldRun) {
+      watchdogActive = true
+      if (!wsConnected) {
+        reconnectPending = false
+        reconnectAttempt = 0
+        handler.removeCallbacksAndMessages(null)
+        connectSocket()
+      }
+      scheduleWatchdog(1500L)
+    }
+  }
+
   override fun onDestroy() {
     running = false
+    watchdogActive = false
     shouldRun = false
     wsConnected = false
     handler.removeCallbacksAndMessages(null)
@@ -398,8 +431,8 @@ class KeepAliveService : Service() {
     return o.optString(key, "")
   }
 
-  /** 应用是否处于前台（Activity 可见为 IMPORTANCE_FOREGROUND=100；前台服务进程是 125，不能算前台） */
-  private fun isAppInForeground(): Boolean {
+  /** 仅按进程 importance 判断（前台 Activity=100；前台服务进程为 125，不算前台） */
+  private fun isForegroundByImportance(): Boolean {
     return try {
       val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
       val procs = am.runningAppProcesses ?: return false
@@ -411,6 +444,37 @@ class KeepAliveService : Service() {
       false
     } catch (_: Exception) {
       false
+    }
+  }
+
+  /** 应用是否处于前台：优先用 Activity 生命周期计数，未注册时退回 importance 判断 */
+  private fun isAppInForeground(): Boolean {
+    return if (AppVisibility.isRegistered()) {
+      AppVisibility.instance.isForeground
+    } else {
+      isForegroundByImportance()
+    }
+  }
+
+  /** 看门狗：过一段时间发一个广播尝试拉起/唤醒服务（不额外申请精确闹钟权限） */
+  private fun scheduleWatchdog(delayMs: Long) {
+    try {
+      val am = (getSystemService(Context.ALARM_SERVICE) as? AlarmManager) ?: return
+      val intent = Intent(this, BootReceiver::class.java).apply {
+        action = BootReceiver.ACTION_WAKE_PUSH
+      }
+      var flags = PendingIntent.FLAG_UPDATE_CURRENT
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        flags = flags or PendingIntent.FLAG_IMMUTABLE
+      }
+      val pi = PendingIntent.getBroadcast(this, 5021, intent, flags)
+      val at = SystemClock.elapsedRealtime() + delayMs
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+      } else {
+        am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+      }
+    } catch (_: Exception) {
     }
   }
 
