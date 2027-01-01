@@ -10,6 +10,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Api, ApiError, FileHelperMessage } from '../../shared/lib/api';
 import { useAuth } from '../../shared/lib/auth';
 import { useKeyboardHeight } from '../../shared/lib/keyboard';
+import { useOptimistic } from '../../shared/lib/optimistic';
+import { PendingMessageRow } from '../../shared/components/pending-message-row';
+import { uploadImageAsset } from '../../shared/lib/upload';
+import { uploadVoice } from '../../shared/lib/voice';
 import { timeAgo } from '../../shared/lib/utils';
 import { Avatar, Backdrop, Empty, Loader, Press, TopBar, useToast } from '../../shared/components/ui';
 import { RichText } from '../../shared/components/rich-text';
@@ -42,6 +46,7 @@ export function FileHelperScreen() {
   const [messages, setMessages] = useState<FileHelperMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
+  const { pending, sendPending } = useOptimistic();
   const [uploading, setUploading] = useState(false);
   const bottomPad = Math.max(insets.bottom, 12);
 
@@ -72,35 +77,49 @@ export function FileHelperScreen() {
     return () => clearTimeout(timer);
   }, [keyboardHeight]);
 
-  const send = async (content: string, images: string[]) => {
+  /** 乐观发送：立即出现在聊天里（发送中转圈），失败红色感叹号点击重试 */
+  const send = (content: string, images: string[]) => {
     if (!user) {
       navigation.navigate('Login');
       return;
     }
     if (!content.trim() && images.length === 0) return;
-    try {
+    sendPending({ content: content.trim(), images }, async () => {
       await Api.sendFileHelper({ content: content.trim(), images });
       await load();
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '发送失败');
-      throw error;
-    }
+    });
   };
 
-  const sendVoice = async (voice: { path: string; url: string; duration: number }) => {
+  const sendAssets = (assets: any[]) => {
     if (!user) {
       navigation.navigate('Login');
-      throw new Error('未登录');
+      return;
     }
-    try {
-      await Api.sendFileHelper({ voice: { path: voice.path, duration: voice.duration } });
+    sendPending({ images: assets.map((a) => String(a.uri)) }, async () => {
+      const paths: string[] = [];
+      for (const asset of assets) {
+        const up = await uploadImageAsset(asset);
+        if (up?.path) paths.push(up.path);
+      }
+      if (!paths.length) throw new Error('图片上传失败');
+      await Api.sendFileHelper({ content: '', images: paths });
       await load();
       setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '语音发送失败');
-      throw error;
+    });
+  };
+
+  const sendVoiceLocal = (local: { uri: string; duration: number }) => {
+    if (!user) {
+      navigation.navigate('Login');
+      return;
     }
+    sendPending({ voice: { url: local.uri, duration: local.duration } }, async () => {
+      const uploaded = await uploadVoice(local.uri);
+      await Api.sendFileHelper({ voice: { path: uploaded.path, duration: local.duration } });
+      await load();
+      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+    });
   };
 
   const pickFile = async () => {
@@ -117,30 +136,32 @@ export function FileHelperScreen() {
         toast.show('文件不能超过 30MB');
         return;
       }
-      setUploading(true);
-      const form = new FormData();
       const anyAsset = asset as any;
-      if (anyAsset.file) {
-        form.append('file', anyAsset.file);
-      } else {
-        form.append('file', {
-          uri: asset.uri,
-          name: asset.name || `file-${Date.now()}`,
-          type: asset.mimeType || 'application/octet-stream',
-        } as any);
-      }
-      const uploaded = await Api.uploadFile(form);
-      await Api.sendFileHelper({
-        file_path: uploaded.path,
-        file_name: uploaded.name || asset.name || '文件',
-        file_size: uploaded.size || asset.size || 0,
-      });
-      await load();
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+      sendPending(
+        { file: { name: asset.name || '文件', size: Number(asset.size || 0), url: asset.uri } },
+        async () => {
+          const form = new FormData();
+          if (anyAsset.file) {
+            form.append('file', anyAsset.file);
+          } else {
+            form.append('file', {
+              uri: asset.uri,
+              name: asset.name || `file-${Date.now()}`,
+              type: asset.mimeType || 'application/octet-stream',
+            } as any);
+          }
+          const uploaded = await Api.uploadFile(form);
+          await Api.sendFileHelper({
+            file_path: uploaded.path,
+            file_name: uploaded.name || asset.name || '文件',
+            file_size: uploaded.size || asset.size || 0,
+          });
+          await load();
+          setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60);
+        },
+      );
     } catch (error: any) {
-      toast.show(error instanceof ApiError ? error.message : error?.message || '文件发送失败');
-    } finally {
-      setUploading(false);
+      toast.show(error instanceof ApiError ? error.message : error?.message || '选择文件失败');
     }
   };
 
@@ -239,6 +260,7 @@ export function FileHelperScreen() {
                 </View>
               </View>
             ))}
+            <PendingMessageRow items={pending} avatarUri={user?.avatar} avatarName={user?.nickname} />
           </ScrollView>
         )}
 
@@ -250,7 +272,8 @@ export function FileHelperScreen() {
           maxLength={2000}
           bottomInset={bottomPad}
           variant="wechat"
-          onSendVoice={user ? sendVoice : undefined}
+          onSendAssets={user ? sendAssets : undefined}
+          onSendVoiceLocal={user ? sendVoiceLocal : undefined}
           onPickFile={pickFile}
         />
       </KeyboardAvoidingView>

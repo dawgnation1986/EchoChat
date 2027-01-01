@@ -10,6 +10,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Api, ApiError, GroupInfo, GroupMessage } from '../../../shared/lib/api';
 import { useAuth } from '../../../shared/lib/auth';
 import { useKeyboardHeight } from '../../../shared/lib/keyboard';
+import { useOptimistic } from '../../../shared/lib/optimistic';
+import { PendingMessageRow } from '../../../shared/components/pending-message-row';
+import { uploadImageAsset } from '../../../shared/lib/upload';
+import { uploadVoice } from '../../../shared/lib/voice';
 import { addRealtimeListener } from '../../../shared/lib/realtime';
 import { timeAgo } from '../../../shared/lib/utils';
 import { Avatar, Backdrop, Empty, Loader, Press, TopBar, useToast } from '../../../shared/components/ui';
@@ -51,6 +55,7 @@ export function GroupChatScreen() {
   const [group, setGroup] = useState<GroupInfo | null>(null);
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [text, setText] = useState('');
+  const { pending, sendPending } = useOptimistic();
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
@@ -147,34 +152,40 @@ export function GroupChatScreen() {
     return () => clearTimeout(timer);
   }, [keyboardHeight]);
 
-  const send = async (content: string, images: string[]) => {
-    if (!user) {
-      navigation.navigate('Login');
-      throw new Error('未登录');
-    }
-    try {
-      await Api.groupSend(id, content, images);
+  /** 乐观发送：文字 / 表情 / 图片 / 语音立即上屏，失败可重试 */
+  const send = (content: string, images: string[]) => {
+    if (!user) return navigation.navigate('Login');
+    if (!content.trim() && images.length === 0) return;
+    sendPending({ content: content.trim(), images }, async () => {
+      await Api.groupSend(id, content.trim(), images);
       await poll();
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '发送失败');
-      throw error;
-    }
+    });
   };
 
-  const sendVoice = async (voice: { path: string; url: string; duration: number }) => {
-    if (!user) {
-      navigation.navigate('Login');
-      throw new Error('未登录');
-    }
-    try {
-      await Api.groupSend(id, '', [], { path: voice.path, duration: voice.duration });
+  const sendAssets = (assets: any[]) => {
+    if (!user) return navigation.navigate('Login');
+    sendPending({ images: assets.map((a) => String(a.uri)) }, async () => {
+      const paths: string[] = [];
+      for (const asset of assets) {
+        const up = await uploadImageAsset(asset);
+        if (up?.path) paths.push(up.path);
+      }
+      if (!paths.length) throw new Error('图片上传失败');
+      await Api.groupSend(id, '', paths);
       await poll();
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '语音发送失败');
-      throw error;
-    }
+    });
   };
 
+  const sendVoiceLocal = (local: { uri: string; duration: number }) => {
+    if (!user) return navigation.navigate('Login');
+    sendPending({ voice: { url: local.uri, duration: local.duration } }, async () => {
+      const uploaded = await uploadVoice(local.uri);
+      await Api.groupSend(id, '', [], { path: uploaded.path, duration: local.duration });
+      await poll();
+    });
+  };
+
+  /** 选择文件：立即显示文件气泡（发送中），上传完成后再发群消息；失败可点感叹号重试 */
   const pickFile = async () => {
     if (!user) {
       navigation.navigate('Login');
@@ -189,18 +200,20 @@ export function GroupChatScreen() {
         toast.show(`文件超过群附件上限 ${group?.file_quota_mb || 20}MB`);
         return;
       }
-      setUploading(true);
-      await Api.groupUploadFile(id, {
-        uri: asset.uri,
-        name: asset.name || `file-${Date.now()}`,
-        mimeType: asset.mimeType || undefined,
+      const anyAsset = asset as any;
+      const draft = { file: { name: asset.name || '文件', size: Number(asset.size || 0), url: asset.uri } };
+      sendPending(draft, async () => {
+        await Api.groupUploadFile(id, {
+          uri: asset.uri,
+          name: asset.name || `file-${Date.now()}`,
+          mimeType: asset.mimeType || undefined,
+          file: anyAsset.file,
+        });
+        await poll();
+        setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
       });
-      await poll();
-      setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
     } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '文件上传失败');
-    } finally {
-      setUploading(false);
+      toast.show(error instanceof Error ? error.message : '选择文件失败');
     }
   };
 
@@ -328,6 +341,7 @@ export function GroupChatScreen() {
                 </View>
               );
             })}
+            <PendingMessageRow items={pending} avatarUri={user?.avatar} avatarName={user?.nickname} />
           </ScrollView>
         )}
 
@@ -359,7 +373,8 @@ export function GroupChatScreen() {
             maxLength={1000}
             bottomInset={bottomPad}
             variant="wechat"
-            onSendVoice={sendVoice}
+            onSendAssets={sendAssets}
+            onSendVoiceLocal={sendVoiceLocal}
             onPickFile={pickFile}
           />
         )}

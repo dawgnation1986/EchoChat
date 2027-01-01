@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -48,6 +49,10 @@ type Props = {
   onPickFile?: () => void;
   /** wechat：语音录完并上传成功后的回调；不传则麦克风保持旧提示 */
   onSendVoice?: (voice: { path: string; url: string; duration: number }) => Promise<void> | void;
+  /** wechat 乐观发送：选完图片直接拿到原图 assets（由页面先显示本地图片再上传） */
+  onSendAssets?: (assets: ImagePicker.ImagePickerAsset[]) => Promise<void> | void;
+  /** wechat 乐观发送：录音结束直接拿到本地文件 uri（由页面先显示语音气泡再上传） */
+  onSendVoiceLocal?: (voice: { uri: string; duration: number }) => Promise<void> | void;
   /**
    * simple：论坛回复 / 源码评论 —— [输入框][表情][＋][发送圆钮]（表情以 token 插入文本，图片先待发再一起发送）
    * wechat：群聊 / 私信 / 客服 —— 1:1 微信输入栏 [语音][输入框][表情][＋/发送]（表情在输入框内预览，选图直接发送）
@@ -78,6 +83,8 @@ export function MessageComposer({
   onGift,
   onPickFile,
   onSendVoice,
+  onSendAssets,
+  onSendVoiceLocal,
   variant = 'simple',
 }: Props) {
   const navigation = useNavigation<any>();
@@ -179,6 +186,15 @@ export function MessageComposer({
       return;
     }
     const duration = Math.max(1, Math.min(60, Math.round(durationMs / 1000)));
+    if (onSendVoiceLocal) {
+      setVoiceStage('ready');
+      try {
+        await Promise.resolve(onSendVoiceLocal({ uri, duration }));
+      } catch {
+        // 页面自行处理失败状态
+      }
+      return;
+    }
     setBusy(true);
     try {
       const uploaded = await uploadVoice(uri);
@@ -405,6 +421,15 @@ export function MessageComposer({
     try {
       const assets = await pickImages(maxImages);
       if (!assets.length) return;
+      if (onSendAssets) {
+        // 乐观发送：先把本地图片气泡显示出来，再在页面里后台上传（失败可重试）
+        try {
+          await Promise.resolve(onSendAssets(assets));
+        } catch {
+          // 页面自行处理失败状态
+        }
+        return;
+      }
       setBusy(true);
       const paths: string[] = [];
       for (const asset of assets) {

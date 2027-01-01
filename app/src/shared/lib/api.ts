@@ -1454,13 +1454,17 @@ export const Api = {
       body: { content, images, voice },
     }),
 
-  groupUploadFile: (id: number, file: { uri: string; name: string; mimeType?: string }) => {
+  groupUploadFile: (id: number, file: { uri: string; name: string; mimeType?: string; file?: any }) => {
     const form = new FormData();
-    form.append('file', {
-      uri: file.uri,
-      name: file.name,
-      type: file.mimeType || 'application/octet-stream',
-    } as any);
+    if (file.file) {
+      form.append('file', file.file as any);
+    } else {
+      form.append('file', {
+        uri: file.uri,
+        name: file.name,
+        type: file.mimeType || 'application/octet-stream',
+      } as any);
+    }
     return request<{ id: number; file: GroupFile }>(`/groups/${id}/files`, {
       method: 'POST',
       form,

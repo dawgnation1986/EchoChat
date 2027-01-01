@@ -189,9 +189,8 @@ export async function checkAppUpdate(): Promise<UpdateResult> {
     info = null;
   }
 
-  const github = await checkGithubUpdate(
-    String(info?.github_repo ?? '').trim() || GITHUB_REPO,
-  );
+  // 固定检查 EchoChat 仓库的 Release，避免服务器残留旧配置（如社区仓库）把更新指错
+  const github = await checkGithubUpdate(GITHUB_REPO);
   if (github?.has_update) {
     const force = Boolean(info?.force && info?.has_update);
     return {

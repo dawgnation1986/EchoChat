@@ -9,6 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Api, ApiError, DMMessage, GiftInfo, RedPacketInfo, User } from '../../shared/lib/api';
 import { useAuth } from '../../shared/lib/auth';
 import { useKeyboardHeight } from '../../shared/lib/keyboard';
+import { useOptimistic } from '../../shared/lib/optimistic';
+import { PendingMessageRow } from '../../shared/components/pending-message-row';
+import { uploadImageAsset, pickImages } from '../../shared/lib/upload';
+import { uploadVoice } from '../../shared/lib/voice';
 import { RootStackParamList } from '../../shared/navigation';
 import { colors, radius, shadow } from '../../shared/theme/theme';
 import { isEmojiOnly } from '../../shared/lib/emoji';
@@ -44,6 +48,7 @@ export function DMScreen() {
   const [messages, setMessages] = useState<DMMessage[]>([]);
   const [other, setOther] = useState<User | null>(null);
   const [text, setText] = useState('');
+  const { pending, sendPending } = useOptimistic();
   const [redSendOpen, setRedSendOpen] = useState(false);
   const [packetModal, setPacketModal] = useState<{ packet: RedPacketInfo; fromName: string; fromAvatar?: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,32 +96,48 @@ export function DMScreen() {
     return () => clearTimeout(timer);
   }, [keyboardHeight]);
 
-  const send = async (content: string, images: string[]) => {
+  /** 乐观发送：立即上屏，转圈直至接口成功；失败显示红色感叹号，点一下重试 */
+  const send = (content: string, images: string[]) => {
     if (!user) {
       navigation.navigate('Login');
-      throw new Error('未登录');
+      return;
     }
-    try {
-      await Api.dmSend(id, content, images);
+    if (!content.trim() && images.length === 0) return;
+    sendPending({ content: content.trim(), images }, async () => {
+      await Api.dmSend(id, content.trim(), images);
       await load();
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '发送失败');
-      throw error;
-    }
+    });
   };
 
-  const sendVoice = async (voice: { path: string; url: string; duration: number }) => {
+  const sendAssets = (assets: any[]) => {
     if (!user) {
       navigation.navigate('Login');
-      throw new Error('未登录');
+      return;
     }
-    try {
-      await Api.dmSend(id, '', [], { path: voice.path, duration: voice.duration });
+    const localUris = assets.map((a) => String(a.uri));
+    const run = async () => {
+      const paths: string[] = [];
+      for (const asset of assets) {
+        const up = await uploadImageAsset(asset);
+        if (up?.path) paths.push(up.path);
+      }
+      if (!paths.length) throw new Error('图片上传失败');
+      await Api.dmSend(id, '', paths);
       await load();
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '语音发送失败');
-      throw error;
+    };
+    sendPending({ images: localUris }, run);
+  };
+
+  const sendVoiceLocal = (local: { uri: string; duration: number }) => {
+    if (!user) {
+      navigation.navigate('Login');
+      return;
     }
+    sendPending({ voice: { url: local.uri, duration: local.duration } }, async () => {
+      const uploaded = await uploadVoice(local.uri);
+      await Api.dmSend(id, '', [], { path: uploaded.path, duration: local.duration });
+      await load();
+    });
   };
 
   const nickname = other?.nickname || route.params.nickname || '私信';
@@ -246,6 +267,7 @@ export function DMScreen() {
                 </View>
               );
             })}
+            <PendingMessageRow items={pending} avatarUri={user.avatar} avatarName={user.nickname} />
           </ScrollView>
         )}
 
@@ -257,7 +279,8 @@ export function DMScreen() {
           maxLength={500}
           bottomInset={bottomPad}
           variant="wechat"
-          onSendVoice={user ? sendVoice : undefined}
+          onSendAssets={user ? sendAssets : undefined}
+          onSendVoiceLocal={user ? sendVoiceLocal : undefined}
           onRedPacket={user ? () => setRedSendOpen(true) : () => navigation.navigate('Login')}
           onGift={
             user

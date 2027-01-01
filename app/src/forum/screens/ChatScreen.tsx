@@ -12,6 +12,10 @@ import { useCall } from '../../shared/call/call-context';
 import { useFeature } from '../../shared/lib/features';
 import { CallMemberSheet } from '../../shared/call/call-member-sheet';
 import { useKeyboardHeight } from '../../shared/lib/keyboard';
+import { useOptimistic } from '../../shared/lib/optimistic';
+import { PendingMessageRow } from '../../shared/components/pending-message-row';
+import { uploadImageAsset } from '../../shared/lib/upload';
+import { uploadVoice } from '../../shared/lib/voice';
 import { RootStackParamList } from '../../shared/navigation';
 import { colors, radius, shadow } from '../../shared/theme/theme';
 import { isEmojiOnly } from '../../shared/lib/emoji';
@@ -43,6 +47,7 @@ export function ChatScreen() {
   const [notice, setNotice] = useState('');
   const [stats, setStats] = useState<ChatStats | null>(null);
   const [text, setText] = useState('');
+  const { pending, sendPending } = useOptimistic();
   const [redSendOpen, setRedSendOpen] = useState(false);
   const [packetModal, setPacketModal] = useState<{ packet: RedPacketInfo; fromName: string; fromAvatar?: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,32 +87,37 @@ export function ChatScreen() {
     return () => clearTimeout(timer);
   }, [keyboardHeight]);
 
-  const send = async (content: string, images: string[]) => {
-    if (!user) {
-      navigation.navigate('Login');
-      throw new Error('未登录');
-    }
-    try {
-      await Api.sendMessage(content, images);
+  /** 乐观发送：文字 / 表情 / 图片 / 语音立即上屏，失败可点红色感叹号重试 */
+  const send = (content: string, images: string[]) => {
+    if (!user) return navigation.navigate('Login');
+    if (!content.trim() && images.length === 0) return;
+    sendPending({ content: content.trim(), images }, async () => {
+      await Api.sendMessage(content.trim(), images);
       await load();
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '发送失败');
-      throw error;
-    }
+    });
   };
 
-  const sendVoice = async (voice: { path: string; url: string; duration: number }) => {
-    if (!user) {
-      navigation.navigate('Login');
-      throw new Error('未登录');
-    }
-    try {
-      await Api.sendMessage('', [], { path: voice.path, duration: voice.duration });
+  const sendAssets = (assets: any[]) => {
+    if (!user) return navigation.navigate('Login');
+    sendPending({ images: assets.map((a) => String(a.uri)) }, async () => {
+      const paths: string[] = [];
+      for (const asset of assets) {
+        const up = await uploadImageAsset(asset);
+        if (up?.path) paths.push(up.path);
+      }
+      if (!paths.length) throw new Error('图片上传失败');
+      await Api.sendMessage('', paths);
       await load();
-    } catch (error) {
-      toast.show(error instanceof ApiError ? error.message : '语音发送失败');
-      throw error;
-    }
+    });
+  };
+
+  const sendVoiceLocal = (local: { uri: string; duration: number }) => {
+    if (!user) return navigation.navigate('Login');
+    sendPending({ voice: { url: local.uri, duration: local.duration } }, async () => {
+      const uploaded = await uploadVoice(local.uri);
+      await Api.sendMessage('', [], { path: uploaded.path, duration: local.duration });
+      await load();
+    });
   };
 
   const like = async (item: ChatMessage) => {
@@ -262,6 +272,7 @@ export function ChatScreen() {
                 </View>
               );
             })}
+            <PendingMessageRow items={pending} avatarUri={user?.avatar} avatarName={user?.nickname} />
           </ScrollView>
         )}
 
@@ -273,7 +284,8 @@ export function ChatScreen() {
           maxLength={300}
           bottomInset={bottomPad}
           variant="wechat"
-          onSendVoice={user ? sendVoice : undefined}
+          onSendAssets={user ? sendAssets : undefined}
+          onSendVoiceLocal={user ? sendVoiceLocal : undefined}
           onRedPacket={user ? () => setRedSendOpen(true) : () => navigation.navigate('Login')}
         />
       </KeyboardAvoidingView>
