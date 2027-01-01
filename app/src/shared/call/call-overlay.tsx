@@ -33,6 +33,7 @@ export function CallHost() {
   const switchVoiceOn = useFeature('call.switch_voice');
   const flipOn = useFeature('call.flip');
   const pulse = useRef(new Animated.Value(0)).current;
+  const floatY = useRef(new Animated.Value(0)).current;
   const { phase } = state;
 
   useEffect(() => {
@@ -53,6 +54,24 @@ export function CallHost() {
     return () => loop.stop();
   }, [phase, pulse]);
 
+  useEffect(() => {
+    if (phase !== 'incoming') {
+      floatY.stopAnimation();
+      floatY.setValue(0);
+      return undefined;
+    }
+    // 参考 wechat-clone-v2 PhoneCalling：来电提示卡上下轻微浮动
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(floatY, { toValue: 5, duration: 600, useNativeDriver: true }),
+        Animated.timing(floatY, { toValue: -5, duration: 600, useNativeDriver: true }),
+        Animated.timing(floatY, { toValue: 0, duration: 600, useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [phase, floatY]);
+
   if (phase === 'idle') return null;
 
   const peer = state.peer;
@@ -60,6 +79,37 @@ export function CallHost() {
   const isVideo = state.type === 2;
   const active = phase === 'active';
   const incoming = phase === 'incoming';
+
+  /* ---------------------------------------------------------------- 来电顶部悬浮通知（参考 PhoneCalling） */
+  if (incoming) {
+    return (
+      <View pointerEvents="box-none" style={styles.incomingWrap}>
+        <Animated.View style={[styles.incomingCard, { top: insets.top + 10, transform: [{ translateY: floatY }] }]}>
+          <Avatar uri={peer?.avatar} name={name} size={46} />
+          <View style={styles.incomingInfo}>
+            <Text style={styles.incomingName} numberOfLines={1}>
+              {name}
+            </Text>
+            <Text style={styles.incomingSub} numberOfLines={1}>
+              邀请你进行{isVideo ? '视频' : '语音'}通话
+            </Text>
+          </View>
+          <View style={styles.incomingActions}>
+            <Pressable onPress={declineCall} hitSlop={6} accessibilityLabel="拒接">
+              <View style={[styles.incomingRound, { backgroundColor: '#FA5151' }]}>
+                <Ionicons name="call" size={19} color="#FFFFFF" style={styles.incomingHangIcon} />
+              </View>
+            </Pressable>
+            <Pressable onPress={() => void acceptCall()} hitSlop={6} accessibilityLabel="接听">
+              <View style={[styles.incomingRound, { backgroundColor: '#07C160' }]}>
+                <Ionicons name="call" size={19} color="#FFFFFF" />
+              </View>
+            </Pressable>
+          </View>
+        </Animated.View>
+      </View>
+    );
+  }
 
   /* ---------------------------------------------------------------- 最小化悬浮小窗 */
   if (active && state.minimized) {
@@ -549,4 +599,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  incomingWrap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 80, elevation: 80 },
+  incomingCard: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: 'rgba(35,35,35,0.94)',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 10,
+  },
+  incomingInfo: { flex: 1, marginLeft: 12, marginRight: 8 },
+  incomingName: { color: '#FFFFFF', fontSize: 18, fontWeight: '600' },
+  incomingSub: { color: 'rgba(255,255,255,0.75)', fontSize: 13, marginTop: 3 },
+  incomingActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  incomingRound: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  incomingHangIcon: { transform: [{ rotate: '135deg' }] },
 });

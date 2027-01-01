@@ -35,10 +35,19 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
+function toastKind(text: string): 'success' | 'fail' | 'info' {
+  const t = text || '';
+  const fail = /失败|错误|不正确|不足|不存在|不能|无效|超时|封禁|太大|最多|至少|未找到|未登录|未开放|拒绝|取消/.test(t);
+  if (fail) return 'fail';
+  const ok = /成功|已更新|已发送|已保存|已复制|已置顶|已删除|已清空|已退出|已提交|已领取|已添加|已绑定|已更换|已重置|已通过|已注销|收到/.test(t);
+  if (ok) return 'success';
+  return 'info';
+}
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [message, setMessage] = useState('');
   const opacity = useRef(new Animated.Value(0)).current;
-  const translate = useRef(new Animated.Value(12)).current;
+  const scale = useRef(new Animated.Value(0.92)).current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const show = useCallback(
@@ -46,18 +55,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       if (!text) return;
       setMessage(text);
       if (timer.current) clearTimeout(timer.current);
+      scale.setValue(0.92);
       Animated.parallel([
-        Animated.timing(opacity, { toValue: 1, duration: 200, useNativeDriver: true }),
-        Animated.timing(translate, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 1, friction: 6, tension: 140, useNativeDriver: true }),
       ]).start();
       timer.current = setTimeout(() => {
         Animated.parallel([
           Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
-          Animated.timing(translate, { toValue: 10, duration: 220, useNativeDriver: true }),
+          Animated.timing(scale, { toValue: 0.96, duration: 220, useNativeDriver: true }),
         ]).start();
       }, 2200);
     },
-    [opacity, translate],
+    [opacity, scale],
   );
 
   useEffect(() => () => {
@@ -65,13 +75,20 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo(() => ({ show }), [show]);
+  const kind = toastKind(message);
 
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <Animated.View pointerEvents="none" style={[styles.toast, { opacity, transform: [{ translateY: translate }] }]}>
-        <Ionicons name="checkmark-circle" size={16} color={colors.white} />
-        <Text style={styles.toastText}>{message}</Text>
+      <Animated.View pointerEvents="none" style={[styles.toastWrap, { opacity }]}>
+        <Animated.View style={[styles.toastBox, { transform: [{ scale }] }]}>
+          {kind === 'success' ? (
+            <Ionicons name="checkmark-circle" size={34} color="#FFFFFF" style={{ marginBottom: 8 }} />
+          ) : kind === 'fail' ? (
+            <Ionicons name="close-circle" size={34} color="#FFFFFF" style={{ marginBottom: 8 }} />
+          ) : null}
+          <Text style={styles.toastText}>{message}</Text>
+        </Animated.View>
       </Animated.View>
     </ToastContext.Provider>
   );
@@ -656,19 +673,28 @@ export function SourceCard({
 /* ------------------------------------------------------------------ 样式 */
 
 const styles = StyleSheet.create({
-  toast: {
+  toastWrap: {
     position: 'absolute',
-    bottom: 108,
-    alignSelf: 'center',
-    flexDirection: 'row',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(15,23,42,0.92)',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: radius.pill,
+    justifyContent: 'center',
+    zIndex: 999,
+    elevation: 999,
   },
-  toastText: { color: colors.white, fontSize: 13, fontWeight: '600' },
+  toastBox: {
+    minWidth: 112,
+    maxWidth: 260,
+    backgroundColor: 'rgba(0,0,0,0.78)',
+    borderRadius: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toastText: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '500', lineHeight: 20, textAlign: 'center' },
 
   blobA: {
     display: 'none',

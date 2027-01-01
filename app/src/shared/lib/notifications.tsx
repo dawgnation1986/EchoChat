@@ -71,7 +71,7 @@ export function NotificationWatcher() {
           baseline = stored === null ? unread : Number(stored);
         }
         if (unread > baseline) {
-          await pushLocalNotice('Echox 新消息', `你有 ${unread} 条未读消息`);
+          await pushLocalNotice('EchoChat 新消息', `你有 ${unread} 条未读消息`);
         }
         baseline = unread;
         await AsyncStorage.setItem(LAST_KEY, String(unread));

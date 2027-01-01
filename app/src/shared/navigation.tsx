@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer, NavigatorScreenParams } from '@react-navigation/native';
+import { createNavigationContainerRef, DefaultTheme, NavigationContainer, NavigatorScreenParams } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React, { useEffect, useRef } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
@@ -119,6 +119,8 @@ export type TabParamList = {
   Profile: undefined;
 };
 
+export const navigationRef = createNavigationContainerRef<any>();
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
@@ -232,6 +234,7 @@ export function AppNavigator() {
   const { t } = useTheme();
   return (
     <NavigationContainer
+      ref={navigationRef}
       theme={{
         ...DefaultTheme,
         colors: { ...DefaultTheme.colors, background: t.bg, primary: t.accent },
