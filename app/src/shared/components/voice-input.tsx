@@ -12,6 +12,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowDimensions } from 'react-native';
 
 import { useTheme } from '../theme/theme-mode';
 import { FadeIn, Press } from './ui';
@@ -42,6 +43,8 @@ export function VoiceHoldBar({
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTheme();
+  const { width: winW } = useWindowDimensions();
+  const S = (px: number) => Math.round((px * Math.min(winW || 375, 480)) / 375);
   const handlersRef = useRef({ onPressIn, onPressOut });
   handlersRef.current = { onPressIn, onPressOut };
   const pan = useMemo(
@@ -60,22 +63,22 @@ export function VoiceHoldBar({
   );
   return (
     <View style={[styles.wxRow, style]}>
-      <Press onPress={onExit} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="切换键盘输入">
-        <Ionicons name="keypad-outline" size={27} color="#111111" />
+      <Press onPress={onExit} hitSlop={8} style={[styles.wxIconBtn, { width: S(32), height: S(40) }]} accessibilityLabel="切换键盘输入">
+        <Ionicons name="keypad-outline" size={S(28)} color="#111111" />
       </Press>
       <View
         {...pan.panHandlers}
-        style={[styles.wxHoldBtn, { backgroundColor: pressed ? '#DCDCDC' : '#FFFFFF' }]}
+        style={[styles.wxHoldBtn, { height: S(42), borderRadius: 4, backgroundColor: pressed ? '#DCDCDC' : '#FFFFFF' }]}
       >
-        <Text style={styles.wxHoldText}>{pressed ? '松开 发送' : '按住 说话'}</Text>
+        <Text style={[styles.wxHoldText, { fontSize: S(16) }]}>{pressed ? '松开 发送' : '按住 说话'}</Text>
       </View>
       {onEmoji ? (
-        <Press onPress={onEmoji} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="表情">
-          <Ionicons name="happy-outline" size={28} color="#111111" />
+        <Press onPress={onEmoji} hitSlop={8} style={[styles.wxIconBtn, { width: S(32), height: S(40) }]} accessibilityLabel="表情">
+          <Ionicons name="happy-outline" size={S(30)} color="#111111" />
         </Press>
       ) : null}
-      <Press onPress={onPlus} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="更多功能">
-        <Ionicons name="add-circle-outline" size={29} color="#111111" />
+      <Press onPress={onPlus} hitSlop={8} style={[styles.wxIconBtn, { width: S(32), height: S(40) }]} accessibilityLabel="更多功能">
+        <Ionicons name="add-circle-outline" size={S(30)} color="#111111" />
       </Press>
     </View>
   );
@@ -292,7 +295,7 @@ export function VoiceOverlay({
 
 const styles = StyleSheet.create({
   /* —— 底部语音栏（微信风：键盘 + 白色按住说话 + 表情 + 加号） —— */
-  wxRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  wxRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 },
   wxIconBtn: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
   wxHoldBtn: { flex: 1, height: 38, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   wxHoldText: { fontSize: 16, fontWeight: '600', color: '#111111' },

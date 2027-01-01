@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,6 +41,8 @@ export function DMScreen() {
   const toast = useToast();
   const { user, refresh } = useAuth();
   const { t } = useTheme();
+  const { width: winW } = useWindowDimensions();
+  const S = (px: number) => Math.round((px * Math.min(winW || 375, 480)) / 375);
   const call = useCall();
   const voiceOn = useFeature('call.voice');
   const videoOn = useFeature('call.video');
@@ -179,7 +181,7 @@ export function DMScreen() {
         ) : (
           <ScrollView
             ref={scrollRef}
-            contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}
+            contentContainerStyle={{ padding: 12, paddingBottom: 24, gap: 16 }}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -200,10 +202,10 @@ export function DMScreen() {
                 <View key={item.id} style={[styles.row, mine && styles.rowMine]}>
                   {!mine ? (
                     <Press onPress={() => navigation.navigate('UserProfile', { id })} hitSlop={6} accessibilityLabel="查看主页">
-                      <Avatar uri={other?.avatar} name={other?.nickname} size={34} />
+                      <Avatar uri={other?.avatar} name={other?.nickname} size={S(45)} />
                     </Press>
                   ) : null}
-                  <View style={{ maxWidth: '76%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                  <View style={{ maxWidth: S(250), alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <View style={[styles.metaRow, mine && { flexDirection: 'row-reverse' }]}>
                       <Press
                         onPress={() => (mine ? navigation.navigate('UserProfile', { id: user.id }) : navigation.navigate('UserProfile', { id }))}
@@ -239,8 +241,8 @@ export function DMScreen() {
                         style={[
                           styles.bubble,
                           mine
-                            ? { backgroundColor: '#95EC69', borderTopRightRadius: 3 }
-                            : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 3 },
+                            ? { backgroundColor: '#95EC69', borderTopRightRadius: 4 }
+                            : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 4 },
                           pure && styles.bubblePure,
                         ]}
                       >
@@ -261,7 +263,7 @@ export function DMScreen() {
                   </View>
                   {mine ? (
                     <Press onPress={() => navigation.navigate('UserProfile', { id: user.id })} hitSlop={6}>
-                      <Avatar uri={user.avatar} name={user.nickname} size={34} />
+                      <Avatar uri={user.avatar} name={user.nickname} size={S(45)} />
                     </Press>
                   ) : null}
                 </View>
@@ -346,8 +348,8 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 5, paddingHorizontal: 2 },
   metaName: { fontSize: 10.5, fontWeight: '700', color: colors.muted, maxWidth: 140 },
   metaTime: { fontSize: 9.5, color: colors.faint },
-  bubble: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6 },
-  bubbleText: { fontSize: 15.5, lineHeight: 22 },
+  bubble: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 4 },
+  bubbleText: { fontSize: 16, lineHeight: 22 },
   bubblePure: {
     backgroundColor: 'transparent',
     paddingHorizontal: 0,

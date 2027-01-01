@@ -3,7 +3,7 @@ import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navig
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as DocumentPicker from 'expo-document-picker';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -52,6 +52,8 @@ export function GroupChatScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { t } = useTheme();
+  const { width: winW } = useWindowDimensions();
+  const S = (px: number) => Math.round((px * Math.min(winW || 375, 480)) / 375);
   const { user } = useAuth();
   const { id } = route.params;
   const [group, setGroup] = useState<GroupInfo | null>(null);
@@ -257,7 +259,7 @@ export function GroupChatScreen() {
         ) : (
           <ScrollView
             ref={scrollRef}
-            contentContainerStyle={{ padding: 14, paddingBottom: 20, gap: 12 }}
+            contentContainerStyle={{ padding: 12, paddingBottom: 20, gap: 16 }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
@@ -285,10 +287,10 @@ export function GroupChatScreen() {
                 <View key={item.id} style={[styles.row, mine && styles.rowMine]}>
                   {!mine ? (
                     <Press onPress={() => item.user_id > 0 && navigation.navigate('UserProfile', { id: item.user_id })} hitSlop={4}>
-                      <Avatar uri={item.sender?.avatar} name={senderName} size={34} />
+                      <Avatar uri={item.sender?.avatar} name={senderName} size={S(45)} />
                     </Press>
                   ) : null}
-                  <View style={{ maxWidth: '76%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                  <View style={{ maxWidth: S(250), alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <View style={[styles.metaRow, mine && { flexDirection: 'row-reverse' }]}>
                       <Text style={[styles.metaName, { color: t.muted }]} numberOfLines={1}>
                         {mine ? '我' : senderName}
@@ -339,8 +341,8 @@ export function GroupChatScreen() {
                         style={[
                           styles.bubble,
                           mine
-                            ? { backgroundColor: '#95EC69', borderTopRightRadius: 3 }
-                            : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 3 },
+                            ? { backgroundColor: '#95EC69', borderTopRightRadius: 4 }
+                            : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 4 },
                         ]}
                       >
                         {item.content ? (
@@ -356,7 +358,7 @@ export function GroupChatScreen() {
                       </View>
                     )}
                   </View>
-                  {mine ? <Avatar uri={user.avatar} name={user.nickname} size={34} /> : null}
+                  {mine ? <Avatar uri={user.avatar} name={user.nickname} size={S(45)} /> : null}
                 </View>
               );
             })}
@@ -446,8 +448,8 @@ const styles = StyleSheet.create({
   metaTime: { fontSize: 9.5 },
   roleTag: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 5 },
   roleTagText: { fontSize: 8.5, fontWeight: '800' },
-  bubble: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6 },
-  bubbleText: { fontSize: 15.5, lineHeight: 22 },
+  bubble: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 4 },
+  bubbleText: { fontSize: 16, lineHeight: 22 },
   systemRow: { alignItems: 'center', paddingVertical: 2 },
   systemText: { fontSize: 10.5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
   fileCard: {

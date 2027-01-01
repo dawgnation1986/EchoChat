@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 
 import { getEmoji, parseEmojiToken } from '../lib/emoji';
+import { useWindowDimensions } from 'react-native';
 import { pickImages, uploadImageAsset, UploadedImage } from '../lib/upload';
 import { uploadVoice } from '../lib/voice';
 import { useTheme } from '../theme/theme-mode';
@@ -91,6 +92,8 @@ export function MessageComposer({
   variant = 'simple',
 }: Props) {
   const navigation = useNavigation<any>();
+  const { width: winW } = useWindowDimensions();
+  const S = (px: number) => Math.round((px * Math.min(winW || 375, 480)) / 375);
   const { t } = useTheme();
   const soft = t.mode === 'soft';
   const toast = useToast();
@@ -121,6 +124,8 @@ export function MessageComposer({
   const recStopRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSendVoiceRef = useRef(onSendVoice);
   onSendVoiceRef.current = onSendVoice;
+  const onSendVoiceLocalRef = useRef(onSendVoiceLocal);
+  onSendVoiceLocalRef.current = onSendVoiceLocal;
   const busyRef = useRef(busy);
   busyRef.current = busy;
   const toastRef = useRef(toast);
@@ -183,16 +188,16 @@ export function MessageComposer({
       toastRef.current.show('录音失败，请重试');
       return;
     }
-    if (!onSendVoiceRef.current) {
+    if (!onSendVoiceRef.current && !onSendVoiceLocalRef.current) {
       setVoiceStage('ready');
       toastRef.current.show('语音消息暂未开放');
       return;
     }
     const duration = Math.max(1, Math.min(60, Math.round(durationMs / 1000)));
-    if (onSendVoiceLocal) {
+    if (onSendVoiceLocalRef.current) {
       setVoiceStage('ready');
       try {
-        await Promise.resolve(onSendVoiceLocal({ uri, duration }));
+        await Promise.resolve(onSendVoiceLocalRef.current({ uri, duration }));
       } catch {
         // 页面自行处理失败状态
       }
@@ -202,7 +207,7 @@ export function MessageComposer({
     try {
       const uploaded = await uploadVoice(uri);
       await Promise.resolve(
-        onSendVoiceRef.current({ path: uploaded.path, url: uploaded.url, duration }),
+        onSendVoiceRef.current!({ path: uploaded.path, url: uploaded.url, duration }),
       );
       setVoiceStage('ready');
     } catch (err: any) {
@@ -217,7 +222,7 @@ export function MessageComposer({
 
   const beginHold = async () => {
     if (preparingRef.current || recordingRef.current || busyRef.current) return;
-    if (!onSendVoiceRef.current) {
+    if (!onSendVoiceRef.current && !onSendVoiceLocalRef.current) {
       pressingRef.current = false;
       toastRef.current.show('语音消息暂未开放');
       return;
@@ -332,7 +337,7 @@ export function MessageComposer({
 
   /** 切到/切出语音输入：进入时提前要一次麦克风权限，按住说话时就不用等弹窗 */
   const toggleVoiceMode = () => {
-    if (!onSendVoice) {
+    if (!onSendVoice && !onSendVoiceLocal) {
       toast.show('语音消息暂未开放');
       return;
     }
@@ -512,13 +517,13 @@ export function MessageComposer({
       style={[
         styles.plusPanel,
         { backgroundColor: isWechat ? '#F7F7F7' : t.card },
-        isWechat && extraActions?.length ? { height: 232 } : null,
+        isWechat && extraActions?.length ? { minHeight: S(200) } : { minHeight: S(156) },
       ]}
     >
       <Press onPress={isWechat ? chooseImagesDirect : chooseImagesPending} hitSlop={4}>
         <View style={styles.plusTileWrap}>
           <View style={[styles.plusTile, { backgroundColor: soft ? t.sunken : '#ffffff' }]}>
-            <Ionicons name="image-outline" size={26} color={t.body} />
+            <Ionicons name="image-outline" size={Math.round(S(60) * 0.53)} color={t.body} />
           </View>
           <Text style={[styles.plusLabel, { color: t.muted }]}>相册</Text>
         </View>
@@ -533,7 +538,7 @@ export function MessageComposer({
         >
           <View style={styles.plusTileWrap}>
             <View style={[styles.plusTile, { backgroundColor: soft ? t.sunken : '#ffffff' }]}>
-              <Ionicons name="folder-open-outline" size={26} color="#2563eb" />
+              <Ionicons name="folder-open-outline" size={Math.round(S(60) * 0.53)} color="#2782D7" />
             </View>
             <Text style={[styles.plusLabel, { color: t.muted }]}>文件</Text>
           </View>
@@ -565,7 +570,7 @@ export function MessageComposer({
         >
           <View style={styles.plusTileWrap}>
             <View style={[styles.plusTile, { backgroundColor: soft ? t.sunken : '#ffffff' }]}>
-              <Ionicons name="gift-outline" size={26} color="#b45309" />
+              <Ionicons name="gift-outline" size={Math.round(S(60) * 0.53)} color="#F59E0B" />
             </View>
             <Text style={[styles.plusLabel, { color: t.muted }]}>礼物</Text>
           </View>
@@ -574,7 +579,7 @@ export function MessageComposer({
       <Press onPress={() => setPanel('emoji')} hitSlop={4}>
         <View style={styles.plusTileWrap}>
           <View style={[styles.plusTile, { backgroundColor: soft ? t.sunken : '#ffffff' }]}>
-            <Ionicons name="happy-outline" size={26} color={t.body} />
+            <Ionicons name="happy-outline" size={Math.round(S(60) * 0.53)} color={t.body} />
           </View>
           <Text style={[styles.plusLabel, { color: t.muted }]}>表情包</Text>
         </View>
@@ -631,14 +636,14 @@ export function MessageComposer({
             />
           ) : (
             <>
-              <Press onPress={toggleVoiceMode} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="切换语音输入">
-                <View style={styles.wxVoiceCircle}>
-                  <Ionicons name="volume-medium" size={15} color="#111111" />
+              <Press onPress={toggleVoiceMode} hitSlop={8} style={[styles.wxIconBtn, { width: S(32), height: S(38) }]} accessibilityLabel="切换语音输入">
+                <View style={[styles.wxVoiceCircle, { width: S(28), height: S(28), borderRadius: S(14) }]}>
+                  <Ionicons name="volume-medium" size={Math.round(S(28) * 0.56)} color="#111111" />
                 </View>
               </Press>
 
               <View
-                style={styles.wxInputWrap}
+                style={[styles.wxInputWrap, { minHeight: S(38), maxHeight: S(100), paddingVertical: S(4) }]}
                 onLayout={(e) => setInputW(Math.round(e.nativeEvent.layout.width))}
               >
                 {sticker ? (
@@ -657,7 +662,7 @@ export function MessageComposer({
                   onChangeText={onChangeText}
                   placeholder={sticker ? '' : placeholder}
                   placeholderTextColor="#B2B2B2"
-                  style={[styles.wxInput, Platform.OS === 'web' ? { height: inputH } : null]}
+                  style={[styles.wxInput, { fontSize: S(18), lineHeight: S(24), maxHeight: S(88) }, Platform.OS === 'web' ? { height: inputH } : null]}
                   maxLength={maxLength}
                   multiline
                   numberOfLines={1}
@@ -669,29 +674,29 @@ export function MessageComposer({
                 />
               </View>
 
-              <Press onPress={() => togglePanel('emoji')} hitSlop={6}>
+              <Press onPress={() => togglePanel('emoji')} hitSlop={6} style={[styles.wxIconBtn, { width: S(32), height: S(38) }]}>
                 <Ionicons
                   name={panel === 'emoji' ? 'happy' : 'happy-outline'}
-                  size={28}
+                  size={S(30)}
                   color={panel === 'emoji' ? '#07C160' : '#111111'}
                 />
               </Press>
 
               {showSend ? (
                 <Press onPress={send} disabled={!canSend} hitSlop={6}>
-                  <View style={[styles.wxSendBtn, { backgroundColor: canSend ? '#07C160' : '#C8CED6' }]}>
+                  <View style={[styles.wxSendBtn, { height: S(34), minWidth: S(58), backgroundColor: canSend ? '#07C160' : '#C8CED6' }]}>
                     {busy || uploading > 0 ? (
                       <ActivityIndicator size="small" color="#ffffff" />
                     ) : (
-                      <Text style={styles.wxSendText}>发送</Text>
+                      <Text style={[styles.wxSendText, { fontSize: S(16) }]}>发送</Text>
                     )}
                   </View>
                 </Press>
               ) : (
-                <Press onPress={() => togglePanel('plus')} hitSlop={6}>
+                <Press onPress={() => togglePanel('plus')} hitSlop={6} style={[styles.wxIconBtn, { width: S(32), height: S(38) }]}>
                   <Ionicons
                     name="add-circle-outline"
-                    size={29}
+                    size={S(30)}
                     color={panel === 'plus' ? '#07C160' : '#111111'}
                   />
                 </Press>
@@ -862,10 +867,8 @@ const styles = StyleSheet.create({
   wxBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-    paddingTop: 8,
-    paddingBottom: 8,
+    gap: 4,
+    padding: 8,
     backgroundColor: '#F7F7F7',
   },
   wxIconBtn: { width: 34, height: 38, alignItems: 'center', justifyContent: 'center' },
@@ -880,15 +883,12 @@ const styles = StyleSheet.create({
   },
   wxInputWrap: {
     flex: 1,
-    minHeight: 38,
-    maxHeight: 96,
     borderRadius: 4,
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 8,
-    paddingVertical: 6,
   },
   wxInput: { flex: 1, fontSize: 17, lineHeight: 23, color: '#111111', padding: 0, margin: 0, maxHeight: 84, overflow: 'hidden', outlineStyle: 'none' as any, backgroundColor: 'transparent' },
   wxStickerBox: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
@@ -910,16 +910,15 @@ const styles = StyleSheet.create({
 
   /* —— 面板 —— */
   plusPanel: {
-    height: 168,
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'flex-start',
-    gap: 18,
-    paddingHorizontal: 22,
-    paddingTop: 16,
+    paddingHorizontal: 8,
+    paddingTop: 12,
+    paddingBottom: 16,
   },
-  plusTileWrap: { alignItems: 'center', gap: 6, width: 58 },
-  plusTile: { width: 54, height: 54, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  plusLabel: { fontSize: 11, fontWeight: '600' },
+  plusTileWrap: { alignItems: 'center', marginHorizontal: 8, width: 64 },
+  plusTile: { width: 60, height: 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  plusLabel: { fontSize: 11, fontWeight: '500', marginTop: 8, marginBottom: 6 },
   plusHint: { width: '100%', fontSize: 10, marginTop: 2 },
 });

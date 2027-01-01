@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -37,6 +37,8 @@ export function ChatScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { user, refresh } = useAuth();
+  const { width: winW } = useWindowDimensions();
+  const S = (px: number) => Math.round((px * Math.min(winW || 375, 480)) / 375);
   const call = useCall();
   const voiceCallOn = useFeature('call.voice');
   const videoCallOn = useFeature('call.video');
@@ -176,7 +178,7 @@ export function ChatScreen() {
         ) : (
           <ScrollView
             ref={scrollRef}
-            contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 14 }}
+            contentContainerStyle={{ padding: 12, paddingBottom: 24, gap: 16 }}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -205,10 +207,10 @@ export function ChatScreen() {
                 <View key={item.id} style={[styles.row, mine && styles.rowMine]}>
                   {!mine ? (
                     <Press onPress={() => navigation.navigate('UserProfile', { id: item.user.id })} hitSlop={4}>
-                      <Avatar uri={item.user.avatar} name={item.user.nickname} size={34} />
+                      <Avatar uri={item.user.avatar} name={item.user.nickname} size={S(45)} />
                     </Press>
                   ) : null}
-                  <View style={{ maxWidth: '76%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                  <View style={{ maxWidth: S(250), alignItems: mine ? 'flex-end' : 'flex-start' }}>
                     <View style={[styles.metaRow, mine && { flexDirection: 'row-reverse' }]}>
                       <Text style={styles.metaName}>{mine ? '我' : item.user.nickname}</Text>
                       <UserBadges user={item.user} />
@@ -266,7 +268,7 @@ export function ChatScreen() {
                   </View>
                   {mine ? (
                     <Press onPress={() => navigation.navigate('UserProfile', { id: user.id })} hitSlop={4}>
-                      <Avatar uri={user?.avatar} name={user?.nickname} size={34} />
+                      <Avatar uri={user?.avatar} name={user?.nickname} size={S(45)} />
                     </Press>
                   ) : null}
                 </View>
@@ -369,10 +371,10 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 5, paddingHorizontal: 2 },
   metaName: { fontSize: 10.5, color: colors.muted, fontWeight: '700' },
   metaTime: { fontSize: 9.5, color: colors.faint },
-  bubble: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6 },
-  bubbleOther: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 3 },
-  bubbleMine: { backgroundColor: '#95EC69', borderTopRightRadius: 3 },
-  bubbleText: { fontSize: 15.5, color: '#111111', lineHeight: 22 },
+  bubble: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 4 },
+  bubbleOther: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 4 },
+  bubbleMine: { backgroundColor: '#95EC69', borderTopRightRadius: 4 },
+  bubbleText: { fontSize: 16, color: '#111111', lineHeight: 22 },
   bubbleTextMine: { color: '#111111' },
   bubblePure: {
     backgroundColor: 'transparent',

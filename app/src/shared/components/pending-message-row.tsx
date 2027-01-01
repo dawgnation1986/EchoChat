@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import type { PendingItem } from '../lib/optimistic';
 import { Avatar, Press } from './ui';
@@ -25,12 +25,14 @@ export function PendingMessageRow({
   avatarUri?: string;
   avatarName?: string;
 }) {
+  const { width: winW } = useWindowDimensions();
+  const S = (px: number) => Math.round((px * Math.min(winW || 375, 480)) / 375);
   if (!items.length) return null;
   return (
     <>
       {items.map((p) => (
-        <View key={p.key} style={styles.row}>
-          <View style={{ maxWidth: '76%', alignItems: 'flex-end' }}>
+        <View key={p.key} style={[styles.row, { marginBottom: 16 }]}>
+          <View style={{ maxWidth: S(250), alignItems: 'flex-end' }}>
             <View style={styles.line}>
               {p.status === 'failed' ? (
                 <Press onPress={p.retry} hitSlop={10} accessibilityLabel="点击重试发送">
@@ -71,7 +73,7 @@ export function PendingMessageRow({
             {p.status === 'failed' ? <Text style={styles.failText}>发送失败，点击红色感叹号重试</Text> : null}
           </View>
           <View style={{ marginLeft: 8 }}>
-            <Avatar uri={avatarUri} name={avatarName} size={34} />
+            <Avatar uri={avatarUri} name={avatarName} size={S(45)} />
           </View>
         </View>
       ))}
