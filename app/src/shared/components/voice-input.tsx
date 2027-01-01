@@ -27,6 +27,7 @@ export type VoiceOverlayStage = 'recording' | 'processing' | 'review';
 export function VoiceHoldBar({
   pressed,
   onExit,
+  onEmoji,
   onPlus,
   onPressIn,
   onPressOut,
@@ -34,6 +35,7 @@ export function VoiceHoldBar({
 }: {
   pressed: boolean;
   onExit: () => void;
+  onEmoji?: () => void;
   onPlus: () => void;
   onPressIn: () => void;
   onPressOut: () => void;
@@ -57,30 +59,23 @@ export function VoiceHoldBar({
     [],
   );
   return (
-    <View
-      style={[
-        styles.bar,
-        { backgroundColor: t.card, borderColor: t.line },
-        t.mode === 'soft' ? t.cardShadow : null,
-        style,
-      ]}
-    >
-      <Press onPress={onExit} hitSlop={6} style={styles.barIcon}>
-        <Ionicons name="keypad-outline" size={22} color={t.text} />
+    <View style={[styles.wxRow, style]}>
+      <Press onPress={onExit} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="切换键盘输入">
+        <Ionicons name="keypad-outline" size={27} color="#111111" />
       </Press>
       <View
         {...pan.panHandlers}
-        style={[
-          styles.holdBtn,
-          { backgroundColor: pressed ? t.sunken : t.bg, borderColor: pressed ? t.accent : t.line },
-        ]}
+        style={[styles.wxHoldBtn, { backgroundColor: pressed ? '#DCDCDC' : '#FFFFFF' }]}
       >
-        <Text style={[styles.holdText, { color: pressed ? t.accent : t.text }]}>
-          {pressed ? '松开 结束' : '按住 说话'}
-        </Text>
+        <Text style={styles.wxHoldText}>{pressed ? '松开 发送' : '按住 说话'}</Text>
       </View>
-      <Press onPress={onPlus} hitSlop={6} style={styles.barIcon}>
-        <Ionicons name="add" size={26} color={t.text} />
+      {onEmoji ? (
+        <Press onPress={onEmoji} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="表情">
+          <Ionicons name="happy-outline" size={28} color="#111111" />
+        </Press>
+      ) : null}
+      <Press onPress={onPlus} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="更多功能">
+        <Ionicons name="add-circle-outline" size={29} color="#111111" />
       </Press>
     </View>
   );
@@ -296,6 +291,11 @@ export function VoiceOverlay({
 }
 
 const styles = StyleSheet.create({
+  /* —— 底部语音栏（微信风：键盘 + 白色按住说话 + 表情 + 加号） —— */
+  wxRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  wxIconBtn: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
+  wxHoldBtn: { flex: 1, height: 38, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  wxHoldText: { fontSize: 16, fontWeight: '600', color: '#111111' },
   /* —— 底部语音栏 —— */
   bar: {
     flexDirection: 'row',

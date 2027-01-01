@@ -292,6 +292,7 @@ export function MessageComposer({
       stage: voiceStage === 'processing' ? 'processing' : 'recording',
       volumeRef: recorderRef.current.volumeRef,
       processingLabel: '正在发送…',
+      wechat: true,
       onCancel: () => cancelVoiceRef.current(),
       onExit: () => cancelVoiceRef.current(),
     });
@@ -504,7 +505,7 @@ export function MessageComposer({
   };
 
   const renderPlusPanel = () => (
-    <View style={[styles.plusPanel, { backgroundColor: isWechat ? (soft ? t.bg : '#f5f6f8') : t.card }]}>
+    <View style={[styles.plusPanel, { backgroundColor: isWechat ? '#F7F7F7' : t.card }]}>
       <Press onPress={isWechat ? chooseImagesDirect : chooseImagesPending} hitSlop={4}>
         <View style={styles.plusTileWrap}>
           <View style={[styles.plusTile, { backgroundColor: soft ? t.sunken : '#ffffff' }]}>
@@ -581,7 +582,7 @@ export function MessageComposer({
       <View
         style={[
           styles.wxRoot,
-          { backgroundColor: soft ? t.bg : '#f5f6f8', borderTopColor: t.line },
+          { backgroundColor: '#F7F7F7', borderTopColor: '#E5E5E5' },
           style,
         ]}
       >
@@ -595,23 +596,21 @@ export function MessageComposer({
                 setVoiceStage('ready');
                 setVoiceMode(false);
               }}
+              onEmoji={() => togglePanel('emoji')}
               onPlus={() => togglePanel('plus')}
               onPressIn={holdStart}
               onPressOut={holdEnd}
             />
           ) : (
             <>
-              <Press onPress={toggleVoiceMode} hitSlop={6}>
-                <View style={[styles.wxVoice, { borderColor: t.text }]}>
-                  <Ionicons name="mic-outline" size={15} color={t.text} />
+              <Press onPress={toggleVoiceMode} hitSlop={8} style={styles.wxIconBtn} accessibilityLabel="切换语音输入">
+                <View style={styles.wxVoiceCircle}>
+                  <Ionicons name="volume-medium" size={15} color="#111111" />
                 </View>
               </Press>
 
               <View
-                style={[
-                  styles.wxInputWrap,
-                  { backgroundColor: soft ? t.card : '#ffffff', borderColor: soft ? '#dfe4ec' : '#e3e5e9' },
-                ]}
+                style={styles.wxInputWrap}
                 onLayout={(e) => setInputW(Math.round(e.nativeEvent.layout.width))}
               >
                 {sticker ? (
@@ -629,8 +628,8 @@ export function MessageComposer({
                   value={value}
                   onChangeText={onChangeText}
                   placeholder={sticker ? '' : placeholder}
-                  placeholderTextColor={t.faint}
-                  style={[styles.wxInput, { color: t.text }, Platform.OS === 'web' ? { height: inputH } : null]}
+                  placeholderTextColor="#B2B2B2"
+                  style={[styles.wxInput, Platform.OS === 'web' ? { height: inputH } : null]}
                   maxLength={maxLength}
                   multiline
                   numberOfLines={1}
@@ -645,27 +644,27 @@ export function MessageComposer({
               <Press onPress={() => togglePanel('emoji')} hitSlop={6}>
                 <Ionicons
                   name={panel === 'emoji' ? 'happy' : 'happy-outline'}
-                  size={26}
-                  color={panel === 'emoji' ? t.accent : t.text}
+                  size={28}
+                  color={panel === 'emoji' ? '#07C160' : '#111111'}
                 />
               </Press>
 
               {showSend ? (
                 <Press onPress={send} disabled={!canSend} hitSlop={6}>
-                  <View style={[styles.wxSend, { backgroundColor: canSend ? t.accent : '#c9cdd4' }]}>
+                  <View style={[styles.wxSendBtn, { backgroundColor: canSend ? '#07C160' : '#C8CED6' }]}>
                     {busy || uploading > 0 ? (
                       <ActivityIndicator size="small" color="#ffffff" />
                     ) : (
-                      <Ionicons name="arrow-up" size={18} color="#ffffff" />
+                      <Text style={styles.wxSendText}>发送</Text>
                     )}
                   </View>
                 </Press>
               ) : (
                 <Press onPress={() => togglePanel('plus')} hitSlop={6}>
                   <Ionicons
-                    name={panel === 'plus' ? 'add-circle' : 'add-circle-outline'}
-                    size={28}
-                    color={t.text}
+                    name="add-circle-outline"
+                    size={29}
+                    color={panel === 'plus' ? '#07C160' : '#111111'}
                   />
                 </Press>
               )}
@@ -732,7 +731,7 @@ export function MessageComposer({
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}
-            placeholderTextColor={t.faint}
+            placeholderTextColor="#B2B2B2"
             style={[styles.input, { color: t.text }]}
             maxLength={maxLength}
             multiline
@@ -836,31 +835,34 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 6,
-    paddingTop: 6,
-    paddingBottom: 6,
+    paddingHorizontal: 8,
+    paddingTop: 8,
+    paddingBottom: 8,
+    backgroundColor: '#F7F7F7',
   },
-  wxVoice: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.5,
+  wxIconBtn: { width: 34, height: 38, alignItems: 'center', justifyContent: 'center' },
+  wxVoiceCircle: {
+    width: 27,
+    height: 27,
+    borderRadius: 13.5,
+    borderWidth: 1.6,
+    borderColor: '#111111',
     alignItems: 'center',
     justifyContent: 'center',
   },
   wxInputWrap: {
     flex: 1,
-    minHeight: 36,
-    maxHeight: 92,
-    borderRadius: 8,
-    borderWidth: 1,
+    minHeight: 38,
+    maxHeight: 96,
+    borderRadius: 4,
+    backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 6,
   },
-  wxInput: { flex: 1, fontSize: 14, lineHeight: 20, padding: 0, margin: 0, maxHeight: 80, overflow: 'hidden', outlineStyle: 'none' as any },
+  wxInput: { flex: 1, fontSize: 17, lineHeight: 23, color: '#111111', padding: 0, margin: 0, maxHeight: 84, overflow: 'hidden', outlineStyle: 'none' as any, backgroundColor: 'transparent' },
   wxStickerBox: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   wxStickerImg: { width: 28, height: 28 },
   wxStickerX: {
@@ -874,7 +876,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(15,23,42,0.72)',
   },
-  wxSend: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  wxSendBtn: { minWidth: 56, height: 34, paddingHorizontal: 12, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  wxSendText: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '600' },
   wxHoldWrap: { flex: 1 },
 
   /* —— 面板 —— */
