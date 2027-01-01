@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { GestureResponderEvent, StyleSheet, View } from 'react-native';
 
 import { Press } from './ui';
 import { ImageViewer } from './image-viewer';
@@ -13,10 +13,12 @@ export function MessageImages({
   images,
   size = 120,
   gap = 6,
+  onLongPress,
 }: {
   images?: string[];
   size?: number;
   gap?: number;
+  onLongPress?: (event?: GestureResponderEvent) => void;
 }) {
   const [viewer, setViewer] = useState<string | null>(null);
   const list = (images || []).filter(Boolean);
@@ -24,7 +26,7 @@ export function MessageImages({
   return (
     <View style={[styles.wrap, { gap }]}>
       {list.map((uri, idx) => (
-        <Press key={`${uri}-${idx}`} onPress={() => setViewer(uri)} hitSlop={2}>
+        <Press key={`${uri}-${idx}`} onPress={() => setViewer(uri)} onLongPress={(event) => onLongPress?.(event)} hitSlop={2}>
           <View style={[styles.tile, { width: size, height: size, borderRadius: Math.min(10, size / 10) }]}>
             <Image source={{ uri }} style={StyleSheet.absoluteFillObject} contentFit="cover" />
           </View>

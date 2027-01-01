@@ -568,6 +568,26 @@ export type FileHelperMessage = {
   created_at: string;
 };
 
+export type FavoriteType = 'text' | 'image' | 'file' | 'qr' | 'voice' | 'link';
+
+export type FavoriteItem = {
+  id: number;
+  type: FavoriteType;
+  title: string;
+  content: string;
+  size_bytes: number;
+  created_at: string;
+};
+
+export type FavoritesResult = {
+  list: FavoriteItem[];
+  count: number;
+  used_bytes: number;
+  max_count: number;
+  max_mb: number;
+  max_bytes: number;
+};
+
 export type Goods = {
   id: number;
   name: string;
@@ -1720,6 +1740,20 @@ export const Api = {
   sendFileHelper: (payload: { content?: string; images?: string[]; voice?: { path: string; duration: number }; file_path?: string; file_name?: string; file_size?: number }) =>
     request<{ message: FileHelperMessage }>('/file-helper', { method: 'POST', body: payload }),
   clearFileHelper: () => request('/file-helper', { method: 'DELETE' }),
+  deleteFileHelperMessage: (id: number) => request(`/file-helper/messages/${id}`, { method: 'DELETE' }),
+  favorites: () => request<FavoritesResult>('/favorites'),
+  addFavorite: (payload: { type: FavoriteType; title?: string; content: string; size_bytes?: number }) =>
+    request<{ id: number; count: number; used_bytes: number; max_count: number; max_mb: number }>('/favorites', {
+      method: 'POST',
+      body: payload,
+    }),
+  deleteFavorite: (id: number) => request(`/favorites/${id}`, { method: 'DELETE' }),
+  userQrSeed: () => request<{ seed: string }>('/user/qr'),
+  resetUserQr: () => request<{ seed: string }>('/user/qr-reset', { method: 'POST' }),
+  verifyUserQr: (userId: number, seed: string) =>
+    request<{ valid: boolean; reason?: string }>(
+      `/user/qr/verify?user_id=${userId}&seed=${encodeURIComponent(seed)}`,
+    ),
   moments: (userId = 0) => request<{ list: MomentItem[] }>(`/moments${userId ? `?user_id=${userId}` : ''}`),
   createMoment: (payload: { content: string; images?: string[]; video?: string; location?: string }) =>
     request<{ id: number }>('/moments', { method: 'POST', body: payload }),
@@ -1779,6 +1813,9 @@ export const Api = {
     request<{ liked: boolean; likes: number }>(`/messages/${id}/like`, { method: 'POST' }),
 
   deleteMessage: (id: number) => request(`/messages/${id}`, { method: 'DELETE' }),
+  dmDeleteMessage: (id: number) => request<{ id: number }>(`/dm/messages/${id}`, { method: 'DELETE' }),
+  groupDeleteMessage: (groupId: number, messageId: number) =>
+    request<{ id: number }>(`/groups/${groupId}/messages/${messageId}`, { method: 'DELETE' }),
 
   feedback: (payload: { type: string; content: string; contact?: string }) =>
     request('/feedback', { method: 'POST', body: payload }),

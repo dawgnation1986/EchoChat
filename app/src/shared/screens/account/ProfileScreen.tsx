@@ -86,7 +86,7 @@ export function ProfileScreen() {
   };
 
   const grid: { key: string; label: string; icon: IconName; color: string; go: () => void }[] = [
-    { key: 'favorites', label: '收藏', icon: 'star-outline', color: '#F59E0B', go: () => navigation.navigate('Coming', { title: '收藏', icon: 'star-outline' }) },
+    { key: 'favorites', label: '收藏', icon: 'star-outline', color: '#F59E0B', go: () => requireLogin(() => navigation.navigate('Favorites')) },
     { key: 'moments', label: '朋友圈', icon: 'images-outline', color: '#2782D7', go: () => navigation.navigate('Moments', { from: 'Profile' }) },
     { key: 'cards', label: '卡包', icon: 'card-outline', color: '#07C160', go: () => navigation.navigate('Coming', { title: '卡包', icon: 'card-outline' }) },
     { key: 'emoji', label: '表情', icon: 'happy-outline', color: '#F97316', go: () => navigation.navigate('CustomEmoji') },

@@ -217,3 +217,65 @@ function api_overview(): void
         'server_time' => date('Y-m-d H:i:s'),
     ]);
 }
+
+
+/** DELETE /dm/messages/{id} —— 撤回/删除自己发出的私信消息 */
+function api_dm_message_delete(int $id): void
+{
+    $user = require_user();
+    $uid = (int)$user['id'];
+    $stmt = db()->prepare('SELECT * FROM direct_messages WHERE id = ? LIMIT 1');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        json_fail('消息不存在', 404, 404);
+    }
+    if ((int)$row['from_id'] !== $uid) {
+        json_fail('只能撤回自己的消息', 403, 403);
+    }
+    db()->prepare('DELETE FROM direct_messages WHERE id = ?')->execute([$id]);
+    $a = (int)$row['from_id'];
+    $b = (int)$row['to_id'];
+    try {
+        ws_emit([$a, $b], ['type' => 'dm_update', 'a' => $a, 'b' => $b]);
+    } catch (Throwable $e) {
+        // 忽略
+    }
+    json_ok(['id' => $id], '已撤回');
+}
+
+/** GET /user/qr —— 我的二维码标识（重置后旧二维码失效） */
+function api_user_qr_get(): void
+{
+    $user = require_user();
+    json_ok(['seed' => (string)($user['qr_seed'] ?? '')]);
+}
+
+/** POST /user/qr-reset —— 重置我的二维码，生成新的标识 */
+function api_user_qr_reset(): void
+{
+    $user = require_user();
+    $seed = bin2hex(random_bytes(4));
+    db()->prepare('UPDATE users SET qr_seed = ? WHERE id = ?')->execute([$seed, (int)$user['id']]);
+    json_ok(['seed' => $seed], '二维码已重置');
+}
+
+/** GET /user/qr/verify?user_id=&seed= —— 校验身份二维码是否仍然有效（重置后旧的会失效） */
+function api_user_qr_verify(): void
+{
+    $uid = int_input('user_id', 0);
+    $seed = trim((string)input('seed', ''));
+    if ($uid <= 0) {
+        json_fail('参数错误');
+    }
+    $stmt = db()->prepare('SELECT qr_seed FROM users WHERE id = ? AND status = 1 LIMIT 1');
+    $stmt->execute([$uid]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        json_ok(['valid' => false, 'reason' => '用户不存在']);
+    }
+    $current = (string)($row['qr_seed'] ?? '');
+    // 未重置过的用户（seed 为空）不校验 seed；重置后只认最新 seed
+    $valid = $current === '' || $current === $seed;
+    json_ok(['valid' => $valid, 'reason' => $valid ? '' : '二维码已失效，请让对方刷新二维码']);
+}

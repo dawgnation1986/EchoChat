@@ -39,10 +39,10 @@ export function GiftBubble({
 }: {
   gift: GiftInfo;
   onPress: () => void;
-  onLongPress?: () => void;
+  onLongPress?: (event?: any) => void;
 }) {
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350}>
+    <Pressable onPress={onPress} onLongPress={(event) => onLongPress?.(event)} delayLongPress={350}>
       <LinearGradient
         colors={['#20438f', '#12285c']}
         start={{ x: 0.1, y: 0 }}

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,6 +26,20 @@ import { RichText } from '../../shared/components/rich-text';
 import { MessageImages } from '../../shared/components/message-images';
 import { MessageComposer } from '../../shared/components/message-composer';
 import { VoiceBubble } from '../../shared/components/voice-bubble';
+import {
+  PopoverAction,
+  PopoverAnchor,
+  PopoverTrigger,
+  anchorFromEvent,
+  useMessagePopover,
+} from '../../shared/components/message-popover';
+import { ForwardModal, ForwardPayload } from '../../shared/components/forward-modal';
+import {
+  addFavorite,
+  favoriteImageDraft,
+  favoriteTextDraft,
+  favoriteVoiceDraft,
+} from '../../shared/lib/favorites';
 import { RedPacketBubble, RedPacketModal, RedPacketSendModal, RedPacketTip } from '../../shared/components/red-packet';
 import { askPayAuth } from '../../shared/components/PayAuth';
 import { timeAgo } from '../../shared/lib/utils';
@@ -53,6 +68,8 @@ export function ChatScreen() {
   const [redSendOpen, setRedSendOpen] = useState(false);
   const [packetModal, setPacketModal] = useState<{ packet: RedPacketInfo; fromName: string; fromAvatar?: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [forward, setForward] = useState<ForwardPayload | null>(null);
+  const pop = useMessagePopover();
   const scrollRef = useRef<ScrollView>(null);
   const keyboardHeight = useKeyboardHeight();
   const bottomPad = Math.max(insets.bottom, 12);
@@ -143,11 +160,82 @@ export function ChatScreen() {
     }
   };
 
-  const confirmDelete = (item: ChatMessage) => {
-    Alert.alert('删除消息', '删除这条消息？', [
-      { text: '取消', style: 'cancel' },
-      { text: '删除', style: 'destructive', onPress: () => remove(item) },
-    ]);
+  /** 长按消息面板：复制 / 转发 / 收藏 / 撤回（他人消息为本地删除） */
+  const openMessageMenu = (anchor: PopoverAnchor, item: ChatMessage, mine: boolean) => {
+    const actions: PopoverAction[] = [];
+    const hasText = !!item.content && item.type !== 'voice';
+    if (hasText) {
+      actions.push({
+        key: 'copy',
+        label: '复制',
+        icon: 'copy-outline',
+        onPress: () => {
+          Clipboard.setStringAsync(item.content)
+            .then(() => toast.show('已复制'))
+            .catch(() => undefined);
+        },
+      });
+      actions.push({
+        key: 'forward',
+        label: '转发',
+        icon: 'arrow-redo-outline',
+        onPress: () => setForward({ content: item.content }),
+      });
+    }
+    if (item.images && item.images.length) {
+      const images = item.images;
+      actions.push({
+        key: 'forward-img',
+        label: '转发',
+        icon: 'arrow-redo-outline',
+        onPress: () => setForward({ content: hasText ? item.content : '', images }),
+      });
+      actions.push({
+        key: 'fav-img',
+        label: '收藏图片',
+        icon: 'star-outline',
+        onPress: async () => {
+          const res = await addFavorite(favoriteImageDraft(images));
+          toast.show(res.message);
+        },
+      });
+    }
+    if (hasText) {
+      actions.push({
+        key: 'fav',
+        label: '收藏',
+        icon: 'star-outline',
+        onPress: async () => {
+          const res = await addFavorite(favoriteTextDraft(item.content));
+          toast.show(res.message);
+        },
+      });
+    }
+    if (item.voice) {
+      actions.push({
+        key: 'fav-voice',
+        label: '收藏语音',
+        icon: 'star-outline',
+        onPress: async () => {
+          const res = await addFavorite(favoriteVoiceDraft({ ...item.voice }));
+          toast.show(res.message);
+        },
+      });
+    }
+    if (mine) {
+      actions.push({ key: 'recall', label: '撤回', icon: 'arrow-undo-outline', onPress: () => void remove(item) });
+    } else {
+      actions.push({
+        key: 'delete',
+        label: '删除',
+        icon: 'trash-outline',
+        onPress: () => {
+          setMessages((prev) => prev.filter((m) => m.id !== item.id));
+          toast.show('已删除');
+        },
+      });
+    }
+    pop.open(anchor, actions);
   };
 
   const subtitle =
@@ -226,19 +314,18 @@ export function ChatScreen() {
                             fromAvatar: mine ? user?.avatar : item.user.avatar,
                           })
                         }
-                        onLongPress={mine ? () => confirmDelete(item) : undefined}
+                        onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
                       />
                     ) : item.voice ? (
                       <VoiceBubble
                         voice={item.voice}
                         mine={mine}
                         accentColor={colors.blueDark}
-                        onLongPress={mine ? () => confirmDelete(item) : undefined}
+                        onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
                       />
                     ) : (
-                      <Pressable
-                        onLongPress={mine ? () => confirmDelete(item) : undefined}
-                        delayLongPress={350}
+                      <PopoverTrigger
+                        onOpen={(anchor) => openMessageMenu(anchor, item, mine)}
                         style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleOther, pure && styles.bubblePure]}
                       >
                         {item.content ? (
@@ -251,9 +338,13 @@ export function ChatScreen() {
                           />
                         ) : null}
                         {item.images && item.images.length ? (
-                          <MessageImages images={item.images} size={120} />
+                          <MessageImages
+                            images={item.images}
+                            size={120}
+                            onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
+                          />
                         ) : null}
-                      </Pressable>
+                      </PopoverTrigger>
                     )}
                     <Press onPress={() => like(item)} hitSlop={6}>
                       <View style={styles.likeBtn}>
@@ -291,6 +382,9 @@ export function ChatScreen() {
           onRedPacket={user ? () => setRedSendOpen(true) : () => navigation.navigate('Login')}
         />
       </KeyboardAvoidingView>
+
+      <ForwardModal visible={!!forward} payload={forward} onClose={() => setForward(null)} />
+      {pop.node}
 
       <RedPacketSendModal
         visible={redSendOpen}

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as DocumentPicker from 'expo-document-picker';
@@ -21,6 +22,21 @@ import { RichText } from '../../../shared/components/rich-text';
 import { MessageImages } from '../../../shared/components/message-images';
 import { MessageComposer } from '../../../shared/components/message-composer';
 import { VoiceBubble } from '../../../shared/components/voice-bubble';
+import {
+  PopoverAction,
+  PopoverAnchor,
+  PopoverTrigger,
+  anchorFromEvent,
+  useMessagePopover,
+} from '../../../shared/components/message-popover';
+import { ForwardModal, ForwardPayload } from '../../../shared/components/forward-modal';
+import {
+  addFavorite,
+  favoriteFileDraft,
+  favoriteImageDraft,
+  favoriteTextDraft,
+  favoriteVoiceDraft,
+} from '../../../shared/lib/favorites';
 import { RedPacketBubble, RedPacketModal, RedPacketSendModal, RedPacketTip } from '../../../shared/components/red-packet';
 import { askPayAuth } from '../../../shared/components/PayAuth';
 import { RootStackParamList } from '../../../shared/navigation';
@@ -64,6 +80,8 @@ export function GroupChatScreen() {
   const [uploading, setUploading] = useState(false);
   const [redSendOpen, setRedSendOpen] = useState(false);
   const [packetModal, setPacketModal] = useState<{ packet: RedPacketInfo; fromName: string; fromAvatar?: string } | null>(null);
+  const [forward, setForward] = useState<ForwardPayload | null>(null);
+  const pop = useMessagePopover();
   const scrollRef = useRef<ScrollView>(null);
   const lastIdRef = useRef(0);
   const aliveRef = useRef(true);
@@ -223,6 +241,114 @@ export function GroupChatScreen() {
     }
   };
 
+  const removeLocal = (messageId: number) => setMessages((prev) => prev.filter((m) => m.id !== messageId));
+
+  const recallMessage = async (item: GroupMessage) => {
+    try {
+      await Api.groupDeleteMessage(id, item.id);
+      removeLocal(item.id);
+      toast.show('已撤回');
+    } catch (error) {
+      toast.show(error instanceof ApiError ? error.message : '撤回失败，请稍后再试');
+    }
+  };
+
+  /** 长按消息面板：复制 / 转发 / 收藏（文字、图片、语音、文件）/ 撤回或删除 */
+  const openMessageMenu = (anchor: PopoverAnchor, item: GroupMessage, mine: boolean) => {
+    const actions: PopoverAction[] = [];
+    const hasText = !!item.content && item.type !== 'voice';
+    if (hasText) {
+      actions.push({
+        key: 'copy',
+        label: '复制',
+        icon: 'copy-outline',
+        onPress: () => {
+          Clipboard.setStringAsync(item.content)
+            .then(() => toast.show('已复制'))
+            .catch(() => undefined);
+        },
+      });
+      actions.push({
+        key: 'forward',
+        label: '转发',
+        icon: 'arrow-redo-outline',
+        onPress: () => setForward({ content: item.content }),
+      });
+    }
+    if (item.images && item.images.length) {
+      const images = item.images;
+      actions.push({
+        key: 'forward-img',
+        label: '转发',
+        icon: 'arrow-redo-outline',
+        onPress: () => setForward({ content: hasText ? item.content : '', images }),
+      });
+      actions.push({
+        key: 'fav-img',
+        label: '收藏图片',
+        icon: 'star-outline',
+        onPress: async () => {
+          const res = await addFavorite(favoriteImageDraft(images));
+          toast.show(res.message);
+        },
+      });
+    }
+    if (hasText) {
+      actions.push({
+        key: 'fav',
+        label: '收藏',
+        icon: 'star-outline',
+        onPress: async () => {
+          const res = await addFavorite(favoriteTextDraft(item.content));
+          toast.show(res.message);
+        },
+      });
+    }
+    if (item.voice) {
+      actions.push({
+        key: 'fav-voice',
+        label: '收藏语音',
+        icon: 'star-outline',
+        onPress: async () => {
+          const res = await addFavorite(favoriteVoiceDraft({ ...item.voice }));
+          toast.show(res.message);
+        },
+      });
+    }
+    if (item.file) {
+      actions.push({
+        key: 'fav-file',
+        label: '收藏文件',
+        icon: 'star-outline',
+        onPress: async () => {
+          const res = await addFavorite(
+            favoriteFileDraft({
+              name: item.file?.name || '文件',
+              size: Number(item.file?.size || 0),
+              path: (item.file as any)?.path || '',
+              url: item.file?.url || '',
+            }),
+          );
+          toast.show(res.message);
+        },
+      });
+    }
+    if (mine) {
+      actions.push({ key: 'recall', label: '撤回', icon: 'arrow-undo-outline', onPress: () => void recallMessage(item) });
+    } else {
+      actions.push({
+        key: 'delete',
+        label: '删除',
+        icon: 'trash-outline',
+        onPress: () => {
+          removeLocal(item.id);
+          toast.show('已删除');
+        },
+      });
+    }
+    pop.open(anchor, actions);
+  };
+
   const muted = !!group?.muted;
   const title = group ? `${group.name}（${group.member_count}）` : '群聊';
   const subtitle = group?.notice ? `群公告：${group.notice}` : group?.description || '群聊';
@@ -317,9 +443,13 @@ export function GroupChatScreen() {
                             fromAvatar: item.sender?.avatar,
                           })
                         }
+                        onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
                       />
                     ) : item.file ? (
-                      <Press onPress={() => Linking.openURL(item.file!.url).catch(() => toast.show('无法打开文件'))}>
+                      <Press
+                        onPress={() => Linking.openURL(item.file!.url).catch(() => toast.show('无法打开文件'))}
+                        onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
+                      >
                         <View style={[styles.fileCard, { backgroundColor: t.card, borderColor: t.line }]}>
                           <View style={styles.fileIcon}>
                             <Ionicons name="document-attach-outline" size={22} color={t.accent} />
@@ -335,27 +465,40 @@ export function GroupChatScreen() {
                         </View>
                       </Press>
                     ) : isVoice ? (
-                      <VoiceBubble voice={item.voice!} mine={mine} accentColor={t.accent} />
+                      <VoiceBubble
+                        voice={item.voice!}
+                        mine={mine}
+                        accentColor={t.accent}
+                        onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
+                      />
                     ) : (
-                      <View
-                        style={[
-                          styles.bubble,
-                          mine
-                            ? { backgroundColor: '#95EC69', borderTopRightRadius: 4 }
-                            : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 4 },
-                        ]}
-                      >
-                        {item.content ? (
-                          <RichText
-                            text={item.content}
-                            style={[styles.bubbleText, { color: mine ? '#111111' : t.text }]}
-                            emojiSize={24}
-                            bigEmojiSize={56}
-                            linkColor={mine ? '#576B95' : undefined}
-                          />
-                        ) : null}
-                        {item.images && item.images.length ? <MessageImages images={item.images} size={120} /> : null}
-                      </View>
+                      <PopoverTrigger onOpen={(anchor) => openMessageMenu(anchor, item, mine)}>
+                        <View
+                          style={[
+                            styles.bubble,
+                            mine
+                              ? { backgroundColor: '#95EC69', borderTopRightRadius: 4 }
+                              : { backgroundColor: '#FFFFFF', borderTopLeftRadius: 4 },
+                          ]}
+                        >
+                          {item.content ? (
+                            <RichText
+                              text={item.content}
+                              style={[styles.bubbleText, { color: mine ? '#111111' : t.text }]}
+                              emojiSize={24}
+                              bigEmojiSize={56}
+                              linkColor={mine ? '#576B95' : undefined}
+                            />
+                          ) : null}
+                          {item.images && item.images.length ? (
+                            <MessageImages
+                              images={item.images}
+                              size={120}
+                              onLongPress={(e) => openMessageMenu(anchorFromEvent(e), item, mine)}
+                            />
+                          ) : null}
+                        </View>
+                      </PopoverTrigger>
                     )}
                   </View>
                   {mine ? <Avatar uri={user.avatar} name={user.nickname} size={S(45)} /> : null}
@@ -406,6 +549,9 @@ export function GroupChatScreen() {
           />
         )}
       </KeyboardAvoidingView>
+
+      <ForwardModal visible={!!forward} payload={forward} onClose={() => setForward(null)} />
+      {pop.node}
 
       <RedPacketSendModal
         visible={redSendOpen}

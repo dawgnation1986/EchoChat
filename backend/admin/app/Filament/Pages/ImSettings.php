@@ -61,6 +61,9 @@ class ImSettings extends Page implements HasForms
             'email_smtp_from_name' => 'EchoChat',
             'email_code_ttl' => '10',
             'email_code_interval' => '60',
+            // 收藏容量上限
+            'favorite_max_count' => '200',
+            'favorite_max_mb' => '20',
         ];
     }
 
@@ -145,6 +148,10 @@ class ImSettings extends Page implements HasForms
                         TextInput::make('email_code_ttl')->label('验证码有效期 (分钟)')->numeric()->minValue(1)->maxValue(60),
                         TextInput::make('email_code_interval')->label('发送间隔 (秒)')->numeric()->minValue(30)->maxValue(600),
                     ]),
+                Section::make('收藏')->description('「我的收藏」可收藏消息 / 图片 / 文件 / 二维码，超出下面任一上限会被拒绝')->columns(2)->schema([
+                    TextInput::make('favorite_max_count')->label('收藏数量上限 (条)')->numeric()->minValue(1)->maxValue(5000)->required(),
+                    TextInput::make('favorite_max_mb')->label('收藏空间上限 (MB)')->numeric()->minValue(1)->maxValue(2048)->required(),
+                ]),
                 Section::make('基础')->schema([
                     Toggle::make('im_register_enabled')->label('开放新用户注册'),
                     TextInput::make('im_announcement')->label('全站公告')->maxLength(300),

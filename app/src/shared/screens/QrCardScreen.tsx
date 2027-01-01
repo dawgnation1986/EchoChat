@@ -4,13 +4,16 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Easing,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,14 +21,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Api, ApiError, User } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { loadContacts } from '../lib/contacts';
+import { addFavorite, favoriteQrDraft } from '../lib/favorites';
 import { userQr } from '../lib/qr';
+import { saveQrImage } from '../lib/qr-image';
 import { RootStackParamList } from '../navigation';
 import { Avatar, Press, TopBar, useToast } from '../components/ui';
 import { QrCode } from '../components/qr-code';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
-const WX = { text: '#111111', sub: '#999999', bg: '#EDEDED', white: '#FFFFFF', line: '#E5E5E5', link: '#576B95' };
+const WX = { text: '#111111', sub: '#999999', bg: '#EDEDED', white: '#FFFFFF', line: '#E5E5E5', link: '#576B95', green: '#07C160' };
+
+const QR_PRESETS: { name: string; dark: string; light: string }[] = [
+  { name: '经典', dark: '#000000', light: '#FFFFFF' },
+  { name: '微信绿', dark: '#07C160', light: '#FFFFFF' },
+  { name: '深海蓝', dark: '#1D4ED8', light: '#EFF6FF' },
+  { name: '樱花粉', dark: '#DB2777', light: '#FDF2F8' },
+  { name: '琥珀金', dark: '#92400E', light: '#FFFBEB' },
+  { name: '石墨灰', dark: '#374151', light: '#F3F4F6' },
+];
 
 /** 可折叠内容：高度 + 透明度过渡动画 */
 function Collapse({ open, children }: { open: boolean; children: React.ReactNode }) {
@@ -120,7 +134,7 @@ function FaceRow({
   );
 }
 
-/** 我的二维码（微信同款）：可折叠主卡片 + 用户头像居中二维码 + 微信式分享面板 */
+/** 我的二维码（微信同款）：可折叠主卡片 + 头像居中二维码 + 分享面板（保存/编辑/收藏/重置全真实实现） */
 export function QrCardScreen() {
   const navigation = useNavigation<Nav>();
   const insets = useSafeAreaInsets();
@@ -134,6 +148,19 @@ export function QrCardScreen() {
   const [loadingContacts, setLoadingContacts] = useState(false);
   const [sendingTo, setSendingTo] = useState(0);
 
+  // 二维码样式 / 备注 / 重置标识
+  const [seed, setSeed] = useState('');
+  const [dark, setDark] = useState('#000000');
+  const [light, setLight] = useState('#FFFFFF');
+  const [note, setNote] = useState('扫二维码，添加我为朋友。');
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editDark, setEditDark] = useState('#000000');
+  const [editLight, setEditLight] = useState('#FFFFFF');
+  const [editNote, setEditNote] = useState('扫二维码，添加我为朋友。');
+  const [saving, setSaving] = useState(false);
+  const [faving, setFaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
+
   const toggleTop = () => {
     const next = !topOpen;
     setTopOpen(next);
@@ -144,6 +171,14 @@ export function QrCardScreen() {
       useNativeDriver: true,
     }).start();
   };
+
+  // 载入二维码标识（重置过二维码的用户会带 seed）
+  useEffect(() => {
+    if (!user) return;
+    Api.userQrSeed()
+      .then((res) => setSeed(String(res?.seed || '')))
+      .catch(() => undefined);
+  }, [user?.id]);
 
   const loadFriends = useCallback(async () => {
     if (!user) return;
@@ -167,9 +202,11 @@ export function QrCardScreen() {
     setShareOpen(true);
   };
 
+  const qrValue = user ? userQr(user.id, seed || undefined) : '';
+
   const shareText = () => {
     if (!user) return '';
-    return `我是${user.nickname || user.username}，扫一扫下面的二维码加我为好友：${userQr(user.id)}`;
+    return `我是${user.nickname || user.username}，扫一扫下面的二维码加我为朋友：${qrValue}`;
   };
 
   const shareTo = async (target: { id: number; name: string; helper?: boolean }) => {
@@ -188,6 +225,81 @@ export function QrCardScreen() {
     } finally {
       setSendingTo(0);
     }
+  };
+
+  /** 保存二维码图片（根据当前颜色 / 备注生成 PNG） */
+  const saveQrPicture = async (opts?: { dark?: string; light?: string; lightName?: string }) => {
+    if (!user || saving) return;
+    setSaving(true);
+    try {
+      const d = opts?.dark || dark;
+      const l = opts?.light || light;
+      const safeName = String(user.username || user.id).replace(/[^A-Za-z0-9_-]/g, '');
+      const res = await saveQrImage(
+        qrValue,
+        { dark: d, light: l, scale: 12, margin: 2, level: 'H' },
+        `echochat-qr-${safeName}-${Date.now()}.png`,
+      );
+      toast.show(res.message);
+    } catch (error: any) {
+      toast.show(error?.message || '保存图片失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** 收藏我的二维码（计入收藏容量上限，由后台自定义） */
+  const favoriteQr = async () => {
+    if (!user || faving) return;
+    setFaving(true);
+    try {
+      const res = await addFavorite(favoriteQrDraft(shareText(), `${user.nickname || user.username}的二维码`));
+      toast.show(res.message);
+      if (res.ok) setShareOpen(false);
+    } finally {
+      setFaving(false);
+    }
+  };
+
+  /** 重置二维码：后端换新 seed，旧二维码扫码后提示失效 */
+  const doReset = async () => {
+    if (!user || resetting) return;
+    setResetting(true);
+    try {
+      const res = await Api.resetUserQr();
+      setSeed(String(res?.seed || ''));
+      toast.show('二维码已重置，旧二维码已失效');
+      setShareOpen(false);
+    } catch (error) {
+      toast.show(error instanceof ApiError ? error.message : '重置失败，请稍后再试');
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const confirmReset = () => {
+    if (Platform.OS === 'web') {
+      if ((globalThis as any).confirm?.('重置后旧二维码将失效，确定重置吗？')) doReset();
+      return;
+    }
+    Alert.alert('重置二维码', '重置后旧的二维码名片将失效，确定重置吗？', [
+      { text: '取消', style: 'cancel' },
+      { text: '重置', style: 'destructive', onPress: () => doReset() },
+    ]);
+  };
+
+  const openEditor = () => {
+    setEditDark(dark);
+    setEditLight(light);
+    setEditNote(note);
+    setShareOpen(false);
+    setEditorOpen(true);
+  };
+
+  const applyEditor = () => {
+    setDark(editDark);
+    setLight(editLight);
+    setNote(editNote.trim() || '扫二维码，添加我为朋友。');
   };
 
   const topRotate = topAnim.interpolate({ inputRange: [0, 1], outputRange: ['180deg', '0deg'] });
@@ -213,13 +325,22 @@ export function QrCardScreen() {
 
   const actions: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; color: string; onPress: () => void }[] = [
     { key: 'send', label: '发送给朋友', icon: 'arrow-redo', color: '#07C160', onPress: () => toast.show('请在上方选择要转发的好友') },
-    { key: 'moments', label: '分享到朋友圈', icon: 'aperture', color: '#F59E0B', onPress: () => toast.show('请先保存二维码图片，再到朋友圈发布') },
-    { key: 'fav', label: '收藏', icon: 'star', color: '#F59E0B', onPress: () => toast.show('收藏功能即将上线') },
-    { key: 'qq', label: '分享到QQ', icon: 'chatbubbles', color: '#12B7F5', onPress: () => toast.show('QQ 分享即将上线') },
-    { key: 'qzone', label: '分享到QQ空间', icon: 'planet', color: '#F59E0B', onPress: () => toast.show('QQ 空间分享即将上线') },
-    { key: 'save', label: '保存图片', icon: 'download-outline', color: '#111111', onPress: () => toast.show('保存图片功能即将上线') },
-    { key: 'edit', label: '编辑图片', icon: 'create-outline', color: '#111111', onPress: () => toast.show('编辑图片即将上线') },
-    { key: 'reset', label: '重置二维码', icon: 'refresh-outline', color: '#111111', onPress: () => toast.show('重置二维码即将上线') },
+    {
+      key: 'moments',
+      label: '分享到朋友圈',
+      icon: 'aperture',
+      color: '#F59E0B',
+      onPress: () => {
+        setShareOpen(false);
+        navigation.navigate('Moments', { from: 'Discover', prefill: shareText() });
+      },
+    },
+    { key: 'fav', label: faving ? '收藏中…' : '收藏', icon: 'star', color: '#F59E0B', onPress: () => void favoriteQr() },
+    { key: 'qq', label: '分享到QQ', icon: 'chatbubbles', color: '#12B7F5', onPress: () => toast.show('QQ 分享暂未开放，可先保存图片后发送') },
+    { key: 'qzone', label: '分享到QQ空间', icon: 'planet', color: '#F59E0B', onPress: () => toast.show('QQ 空间分享暂未开放，可先保存图片后发布') },
+    { key: 'save', label: saving ? '保存中…' : '保存图片', icon: 'download-outline', color: '#111111', onPress: () => void saveQrPicture() },
+    { key: 'edit', label: '编辑图片', icon: 'create-outline', color: '#111111', onPress: openEditor },
+    { key: 'reset', label: resetting ? '重置中…' : '重置二维码', icon: 'refresh-outline', color: '#111111', onPress: confirmReset },
   ];
 
   return (
@@ -265,26 +386,26 @@ export function QrCardScreen() {
             </View>
 
             {/* 二维码中间放用户头像 */}
-            <View style={styles.qrWrap}>
-              <QrCode value={userQr(user.id)} size={210} color="#000000" background="#FFFFFF" level="H" />
+            <View style={[styles.qrWrap, { backgroundColor: light, borderRadius: 12 }]}>
+              <QrCode value={qrValue} size={210} color={dark} background={light} level="H" />
               <View style={styles.qrAvatarBox}>
                 <Avatar uri={user.avatar} name={user.nickname || user.username} size={38} />
               </View>
             </View>
 
-            <Text style={styles.qrTip}>扫二维码，添加我为朋友。</Text>
+            <Text style={styles.qrTip}>{note}</Text>
 
             <View style={styles.actions}>
               <Press onPress={() => navigation.navigate('QrScan')} hitSlop={8}>
                 <Text style={styles.actionText}>扫一扫</Text>
               </Press>
               <View style={styles.actionDivider} />
-              <Press onPress={() => toast.show('更多二维码样式即将上线')} hitSlop={8}>
+              <Press onPress={openEditor} hitSlop={8}>
                 <Text style={styles.actionText}>换个样式</Text>
               </Press>
               <View style={styles.actionDivider} />
-              <Press onPress={() => toast.show('保存图片功能即将上线')} hitSlop={8}>
-                <Text style={styles.actionText}>保存图片</Text>
+              <Press onPress={() => void saveQrPicture()} hitSlop={8}>
+                <Text style={styles.actionText}>{saving ? '保存中…' : '保存图片'}</Text>
               </Press>
             </View>
           </Collapse>
@@ -380,6 +501,90 @@ export function QrCardScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* 编辑图片：颜色主题 + 底部备注 + 实时预览，可应用并保存图片 */}
+      <Modal visible={editorOpen} transparent animationType="slide" statusBarTranslucent onRequestClose={() => setEditorOpen(false)}>
+        <View style={styles.sheetMask}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setEditorOpen(false)} />
+          <View style={[styles.editorSheet, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+            <View style={styles.editorHead}>
+              <Press onPress={() => setEditorOpen(false)} hitSlop={8}>
+                <Text style={styles.editorCancel}>取消</Text>
+              </Press>
+              <Text style={styles.editorTitle}>编辑二维码</Text>
+              <Press
+                onPress={() => {
+                  applyEditor();
+                  setEditorOpen(false);
+                }}
+                hitSlop={8}
+              >
+                <Text style={styles.editorDone}>完成</Text>
+              </Press>
+            </View>
+
+            <View style={[styles.editorPreview, { backgroundColor: editLight }]}>
+              <QrCode value={qrValue} size={186} color={editDark} background={editLight} level="H" />
+              <View style={styles.qrAvatarBox}>
+                <Avatar uri={user.avatar} name={user.nickname || user.username} size={34} />
+              </View>
+            </View>
+            <Text style={styles.editorPreviewNote} numberOfLines={2}>
+              {editNote.trim() || '扫二维码，添加我为朋友。'}
+            </Text>
+
+            <Text style={styles.editorLabel}>配色主题</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetRow}>
+              {QR_PRESETS.map((p) => {
+                const active = p.dark.toLowerCase() === editDark.toLowerCase() && p.light.toLowerCase() === editLight.toLowerCase();
+                return (
+                  <Press
+                    key={p.name}
+                    onPress={() => {
+                      setEditDark(p.dark);
+                      setEditLight(p.light);
+                    }}
+                  >
+                    <View style={styles.presetItem}>
+                      <View style={[styles.presetDot, { backgroundColor: p.light, borderColor: active ? WX.green : '#DDDDDD' }]}>
+                        <View style={[styles.presetInner, { backgroundColor: p.dark }]} />
+                      </View>
+                      <Text style={[styles.presetName, active && { color: WX.green }]}>{p.name}</Text>
+                    </View>
+                  </Press>
+                );
+              })}
+            </ScrollView>
+
+            <Text style={styles.editorLabel}>底部文字</Text>
+            <TextInput
+              value={editNote}
+              onChangeText={setEditNote}
+              placeholder="扫二维码，添加我为朋友。"
+              placeholderTextColor="#B2B2B2"
+              maxLength={30}
+              style={styles.editorInput}
+            />
+
+            <Press
+              onPress={async () => {
+                applyEditor();
+                await saveQrPicture({ dark: editDark, light: editLight });
+                setEditorOpen(false);
+              }}
+              disabled={saving}
+            >
+              <View style={[styles.editorSaveBtn, saving && { opacity: 0.6 }]}>
+                {saving ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.editorSaveText}>保存图片</Text>
+                )}
+              </View>
+            </Press>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -441,4 +646,21 @@ const styles = StyleSheet.create({
   gridLabel: { fontSize: 11, color: '#666666', marginTop: 6 },
   cancelBtn: { height: 54, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderTopWidth: 8, borderTopColor: '#EDEDED' },
   cancelText: { fontSize: 16, color: WX.link, fontWeight: '500' },
+
+  editorSheet: { width: '100%', maxWidth: 480, backgroundColor: '#FFFFFF', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16 },
+  editorHead: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  editorCancel: { fontSize: 15.5, color: '#333333' },
+  editorTitle: { fontSize: 16.5, fontWeight: '600', color: WX.text },
+  editorDone: { fontSize: 15.5, color: WX.green, fontWeight: '600' },
+  editorPreview: { alignSelf: 'center', borderRadius: 14, padding: 12, alignItems: 'center', justifyContent: 'center' },
+  editorPreviewNote: { textAlign: 'center', fontSize: 12.5, color: WX.sub, marginTop: 10 },
+  editorLabel: { fontSize: 12.5, color: '#888888', marginTop: 16, marginBottom: 8 },
+  presetRow: { gap: 14, paddingBottom: 2 },
+  presetItem: { alignItems: 'center', width: 58 },
+  presetDot: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  presetInner: { width: 20, height: 20, borderRadius: 10 },
+  presetName: { fontSize: 11.5, color: '#666666', marginTop: 5 },
+  editorInput: { height: 42, borderRadius: 8, backgroundColor: '#F5F5F5', paddingHorizontal: 12, fontSize: 14, color: WX.text },
+  editorSaveBtn: { height: 46, borderRadius: 8, backgroundColor: WX.green, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
+  editorSaveText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
 });

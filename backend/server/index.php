@@ -38,6 +38,7 @@ require __DIR__ . '/api/moments.php';
 require __DIR__ . '/api/friends.php';
 require __DIR__ . '/api/file_helper.php';
 require __DIR__ . '/api/email.php';
+require __DIR__ . '/api/favorites.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -222,6 +223,10 @@ $routes = [
     ['GET', '/file-helper', 'api_file_helper_list'],
     ['POST', '/file-helper', 'api_file_helper_send'],
     ['DELETE', '/file-helper', 'api_file_helper_clear'],
+    ['DELETE', '/file-helper/messages/{id}', 'api_file_helper_delete'],
+    ['GET', '/user/qr', 'api_user_qr_get'],
+    ['POST', '/user/qr-reset', 'api_user_qr_reset'],
+    ['GET', '/user/qr/verify', 'api_user_qr_verify'],
     ['GET', '/moments', 'api_moments_feed'],
     ['GET', '/moments/cover', 'api_moment_cover_get'],
     ['POST', '/moments/cover', 'api_moment_cover_set'],
@@ -239,6 +244,11 @@ $routes = [
     ['POST', '/messages', 'api_message_send'],
     ['POST', '/messages/{id}/like', 'api_message_like'],
     ['DELETE', '/messages/{id}', 'api_message_delete'],
+    ['DELETE', '/dm/messages/{id}', 'api_dm_message_delete'],
+    ['DELETE', '/groups/{id}/messages/{messageId}', 'api_group_message_delete'],
+    ['GET', '/favorites', 'api_favorites_list'],
+    ['POST', '/favorites', 'api_favorite_add'],
+    ['DELETE', '/favorites/{id}', 'api_favorite_delete'],
 
     ['POST', '/feedback', 'api_feedback_create'],
     ['GET', '/feedback', 'api_feedback_list'],

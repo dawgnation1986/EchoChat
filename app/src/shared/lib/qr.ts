@@ -16,11 +16,14 @@ export type QrTarget = {
   raw: string;
   id?: number;
   code?: string;
+  /** 用户身份码的版本标识（重置二维码后会变化） */
+  seed?: string;
   url?: string;
 };
 
-export function userQr(id: number): string {
-  return `echox://user/${Math.max(0, Math.floor(Number(id) || 0))}`;
+export function userQr(id: number, seed?: string): string {
+  const base = `echox://user/${Math.max(0, Math.floor(Number(id) || 0))}`;
+  return seed ? `${base}?s=${encodeURIComponent(seed)}` : base;
 }
 
 export function topicQr(id: number): string {
@@ -52,6 +55,7 @@ export function parseEchoxQr(raw: string): QrTarget {
     const kind = m[1].toLowerCase() as QrKind;
     const id = Number(m[2]);
     let code = '';
+    let seed = '';
     if (m[3]) {
       const pair = /(?:^|&)code=([^&]+)/.exec(m[3]);
       if (pair) {
@@ -61,8 +65,16 @@ export function parseEchoxQr(raw: string): QrTarget {
           code = pair[1];
         }
       }
+      const seedPair = /(?:^|&)s=([^&]+)/.exec(m[3]);
+      if (seedPair) {
+        try {
+          seed = decodeURIComponent(seedPair[1]);
+        } catch {
+          seed = seedPair[1];
+        }
+      }
     }
-    if (id > 0) return { kind, raw: text, id, code: code || undefined };
+    if (id > 0) return { kind, raw: text, id, code: code || undefined, seed: seed || undefined };
   }
   if (/^https?:\/\//i.test(text)) return { kind: 'url', raw: text, url: text };
   return { kind: 'text', raw: text };

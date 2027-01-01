@@ -724,6 +724,33 @@ function api_group_send(int $id): void
     json_ok(['id' => $msgId], '已发送');
 }
 
+/** DELETE /groups/{id}/messages/{messageId} —— 撤回/删除群消息（本人或群主/管理员） */
+function api_group_message_delete(int $id, int $messageId): void
+{
+    $user = require_user();
+    $uid = (int)$user['id'];
+    [$group, $member] = group_require_member($id, $uid);
+    $stmt = db()->prepare('SELECT * FROM chat_group_messages WHERE id = ? AND group_id = ? LIMIT 1');
+    $stmt->execute([$messageId, $id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        json_fail('消息不存在', 404, 404);
+    }
+    $canDelete = (int)$row['user_id'] === $uid || (int)$member['role'] >= 1 || (int)$group['owner_id'] === $uid;
+    if (!$canDelete) {
+        json_fail('只能撤回自己的消息', 403, 403);
+    }
+    db()->prepare('DELETE FROM chat_group_messages WHERE id = ?')->execute([$messageId]);
+    if (function_exists('ws_emit') && function_exists('group_active_member_ids')) {
+        try {
+            ws_emit(group_active_member_ids($id), ['type' => 'group_update', 'group_id' => $id]);
+        } catch (Throwable $e) {
+            // 忽略
+        }
+    }
+    json_ok(['id' => $messageId], '已撤回');
+}
+
 function api_group_upload_file(int $id): void
 {
     $user = require_user();

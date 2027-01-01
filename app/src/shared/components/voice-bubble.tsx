@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import React, { useCallback, useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { alignApiScheme } from '../lib/api';
 import { formatVoiceSeconds } from '../lib/voice';
@@ -15,7 +15,7 @@ type Props = {
   mine?: boolean;
   /** 自己的气泡底色，不传用主题主色 */
   accentColor?: string;
-  onLongPress?: () => void;
+  onLongPress?: (event?: GestureResponderEvent) => void;
 };
 
 /** 同一时刻只允许一条语音在播：点新的会把上一条停掉 */
@@ -110,7 +110,7 @@ export function VoiceBubble({ voice, mine = false, accentColor, onLongPress }: P
   return (
     <Pressable
       onPress={toggle}
-      onLongPress={onLongPress}
+      onLongPress={(event) => onLongPress?.(event)}
       delayLongPress={350}
       style={({ pressed }) => [
         styles.bubble,

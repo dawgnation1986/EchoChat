@@ -91,12 +91,12 @@ export function RedPacketBubble({
 }: {
   packet: RedPacketInfo;
   onPress: () => void;
-  onLongPress?: () => void;
+  onLongPress?: (event?: any) => void;
 }) {
   const used = packet.status !== 0;
   const statusText = packet.status === 2 ? '已过期' : packet.status === 1 ? (packet.mine ? '已领取' : '已领完') : '';
   return (
-    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350}>
+    <Pressable onPress={onPress} onLongPress={(event) => onLongPress?.(event)} delayLongPress={350}>
       <LinearGradient
         colors={used ? ['#f1c58d', '#e2a561'] : ['#f9b04a', '#ef8a2c']}
         start={{ x: 0, y: 0 }}

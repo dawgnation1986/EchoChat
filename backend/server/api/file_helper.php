@@ -87,3 +87,17 @@ function api_upload_chat_file(): void
     $name = mb_substr(trim((string)($file['name'] ?? 'file')), 0, 160);
     json_ok(['path' => $path, 'url' => upload_url($path), 'name' => $name, 'size' => (int)($file['size'] ?? 0)], '上传成功');
 }
+
+/** DELETE /file-helper/messages/{id} —— 删除/撤回文件传输助手里的一条消息 */
+function api_file_helper_delete(int $id): void
+{
+    $user = require_user();
+    $uid = (int)$user['id'];
+    $stmt = db()->prepare('SELECT id FROM file_helper_messages WHERE id = ? AND user_id = ? LIMIT 1');
+    $stmt->execute([$id, $uid]);
+    if (!$stmt->fetch()) {
+        json_fail('消息不存在', 404, 404);
+    }
+    db()->prepare('DELETE FROM file_helper_messages WHERE id = ? AND user_id = ?')->execute([$id, $uid]);
+    json_ok(['id' => $id], '已删除');
+}

@@ -3,7 +3,7 @@ import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navig
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -173,6 +173,19 @@ export function MomentsScreen() {
     await load(true);
     setRefreshing(false);
   };
+
+  // 从二维码分享面板「分享到朋友圈」跳转过来时，带上预填文案并直接打开发表页
+  useEffect(() => {
+    const prefill = route.params?.prefill;
+    if (!prefill || !user) return;
+    setTextOnly(false);
+    setDraft(prefill);
+    setDraftImages([]);
+    setDraftVideo(null);
+    setDraftLocation('');
+    setComposeOpen(true);
+    navigation.setParams({ prefill: undefined } as any);
+  }, [navigation, route.params?.prefill, user]);
 
   const openCompose = (onlyText: boolean) => {
     if (!user) {

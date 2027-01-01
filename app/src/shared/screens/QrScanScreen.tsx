@@ -8,6 +8,7 @@ import { Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Backdrop, Btn, Press, TopBar, useToast } from '../components/ui';
+import { Api } from '../lib/api';
 import { qrKindLabel, parseEchoxQr, QrTarget } from '../lib/qr';
 import { RootStackParamList } from '../navigation';
 import { colors } from '../theme/theme';
@@ -56,10 +57,29 @@ export function QrScanScreen() {
   }, [permission, requestPermission]);
 
   const openTarget = useCallback(
-    (target: QrTarget) => {
+    async (target: QrTarget) => {
       switch (target.kind) {
         case 'user':
-          if (target.id) navigation.replace('UserProfile', { id: target.id });
+          if (target.id) {
+            // 带 seed 的二维码需要校验是否被对方重置失效
+            if (target.seed) {
+              try {
+                const check = await Api.verifyUserQr(target.id, target.seed);
+                if (check && check.valid === false) {
+                  setResult({
+                    target: {
+                      kind: 'text',
+                      raw: check.reason || '二维码已失效，请让对方刷新二维码后再扫',
+                    },
+                  });
+                  return;
+                }
+              } catch {
+                // 老版本服务端没有校验接口时直接放行
+              }
+            }
+            navigation.replace('UserProfile', { id: target.id });
+          }
           return;
         case 'group':
           if (target.id) navigation.replace('GroupJoin', { id: target.id, code: target.code });
