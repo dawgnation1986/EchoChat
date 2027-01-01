@@ -4,13 +4,14 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { Api, ApiError, Stats, User, bootstrapApi, cacheUser, getToken, readCachedUser, setToken } from './api';
 
 type RegisterPayload = {
-  username: string;
+  username?: string;
   password: string;
   email?: string;
   nickname?: string;
   invite_code?: string;
-  captcha_key: string;
-  captcha_code: string;
+  captcha_key?: string;
+  captcha_code?: string;
+  email_code?: string;
 };
 
 type AuthContextValue = {
@@ -21,6 +22,7 @@ type AuthContextValue = {
   /** 账号被封禁：保留登录态好让「我的」页面能显示封禁提示 */
   banned: boolean;
   login: (account: string, password: string, captchaKey: string, captchaCode: string) => Promise<void>;
+  emailLogin: (email: string, code: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -91,6 +93,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [applyUser],
   );
 
+  const emailLogin = useCallback(
+    async (email: string, code: string) => {
+      const data = await Api.emailLogin(email, code);
+      await setToken(data.token);
+      applyUser(data.user);
+      setStats(null);
+      setBanned(false);
+    },
+    [applyUser],
+  );
+
   const register = useCallback(
     async (payload: RegisterPayload) => {
       const data = await Api.register(payload);
@@ -128,8 +141,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyUser]);
 
   const value = useMemo(
-    () => ({ ready, user, stats, banned, login, register, logout, refresh, applyUser }),
-    [ready, user, stats, banned, login, register, logout, refresh, applyUser],
+    () => ({ ready, user, stats, banned, login, emailLogin, register, logout, refresh, applyUser }),
+    [ready, user, stats, banned, login, emailLogin, register, logout, refresh, applyUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

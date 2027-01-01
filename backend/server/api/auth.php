@@ -189,28 +189,55 @@ function api_pay_password_init(): void
 
 function api_register(): void
 {
-    $username = (string)input('username');
-    $email = (string)input('email');
+    $emailMode = function_exists('email_register_mode') && email_register_mode() === 'email';
+    $username = trim((string)input('username'));
+    $email = strtolower(trim((string)input('email')));
     $password = (string)input('password');
-    $nickname = (string)input('nickname');
+    $nickname = trim((string)input('nickname'));
     $inviteInput = strtoupper(trim((string)input('invite_code')));
 
-    if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{2,15}$/', $username)) {
-        json_fail('用户名需 3-16 位，字母开头，仅含字母数字下划线');
+    if ($emailMode) {
+        // 邮箱验证注册：必须有邮箱 + 邮箱验证码；用户名/昵称可不填（自动生成）
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            json_fail('请输入正确的邮箱地址');
+        }
+        if (strlen($password) < 6) {
+            json_fail('密码至少 6 位');
+        }
+        if ($username === '') {
+            $username = 'u' . strtolower(bin2hex(random_bytes(4)));
+        }
+        if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{2,15}$/', $username)) {
+            json_fail('用户名需 3-16 位，字母开头，仅含字母数字下划线');
+        }
+        if ($nickname === '') {
+            $nickname = substr($email, 0, strpos($email, '@') ?: 12);
+        }
+        [$ecOk, $ecMsg] = email_code_verify($email, 'register', (string)input('email_code', ''));
+        if (!$ecOk) {
+            json_fail($ecMsg);
+        }
+    } else {
+        if (!preg_match('/^[a-zA-Z][a-zA-Z0-9_]{2,15}$/', $username)) {
+            json_fail('用户名需 3-16 位，字母开头，仅含字母数字下划线');
+        }
+        if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            json_fail('邮箱格式不正确');
+        }
+        if (strlen($password) < 6) {
+            json_fail('密码至少 6 位');
+        }
+        if (!captcha_check((string)input('captcha_key'), (string)input('captcha_code'))) {
+            json_fail('验证码错误或已过期');
+        }
     }
-    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        json_fail('邮箱格式不正确');
-    }
-    if (strlen($password) < 6) {
-        json_fail('密码至少 6 位');
-    }
-    if (!captcha_check((string)input('captcha_key'), (string)input('captcha_code'))) {
-        json_fail('验证码错误或已过期');
-    }
-    $exists = db()->prepare('SELECT id FROM users WHERE username = ? OR (email <> "" AND email = ?) LIMIT 1');
+    $exists = db()->prepare($emailMode
+        ? 'SELECT id FROM users WHERE (username = ? OR (email <> "" AND email = ?)) LIMIT 1'
+        : 'SELECT id FROM users WHERE username = ? OR (email <> "" AND email = ?) LIMIT 1');
     $exists->execute([$username, $email]);
     if ($exists->fetch()) {
-        json_fail('用户名或邮箱已被注册');
+        json_fail($emailMode ? '该邮箱已注册，请直接登录' : '用户名或邮箱已被注册');
+        // 邮箱验证模式下用户名自动生成，冲突概率极低；如果不巧冲突会提示重新提交
     }
     // 填了邀请码就必须是有效账号的码，避免用户填错了还以为绑上了
     $inviter = null;

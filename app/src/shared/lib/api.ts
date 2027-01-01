@@ -550,6 +550,13 @@ export type MomentItem = {
   user: { id: number; nickname: string; username: string; avatar: string };
 };
 
+export type AuthConfig = {
+  register_mode: 'normal' | 'email';
+  email_verify_enabled: boolean;
+  email_code_ttl: number;
+  email_code_interval: number;
+};
+
 export type FileHelperMessage = {
   id: number;
   user_id: number;
@@ -1241,14 +1248,27 @@ export const Api = {
     }),
   captcha: () => request<{ key: string; image: string }>('/auth/captcha', { method: 'POST' }),
 
+  authConfig: () => request<AuthConfig>('/auth/config'),
+  sendEmailCode: (email: string, purpose: 'register' | 'bind' | 'login') =>
+    request<{ email: string; expires_in: number; interval: number }>('/email/send-code', {
+      method: 'POST',
+      body: { email, purpose },
+      timeout: 30000,
+    }),
+  bindEmail: (email: string, code: string) =>
+    request<{ user: User }>('/email/bind', { method: 'POST', body: { email, code } }),
+  emailLogin: (email: string, code: string) =>
+    request<{ token: string; user: User }>('/auth/email-login', { method: 'POST', body: { email, code } }),
+
   register: (payload: {
-    username: string;
+    username?: string;
     password: string;
     email?: string;
     nickname?: string;
     invite_code?: string;
-    captcha_key: string;
-    captcha_code: string;
+    captcha_key?: string;
+    captcha_code?: string;
+    email_code?: string;
   }) => request<{ token: string; user: User }>('/auth/register', { method: 'POST', body: payload }),
 
   login: (account: string, password: string, captchaKey: string, captchaCode: string) =>

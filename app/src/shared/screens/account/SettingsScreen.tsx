@@ -134,6 +134,13 @@ export function SettingsScreen() {
                 onPress={() => navigation.navigate('EditProfile')}
               />
               <Row
+                icon="mail-outline"
+                color="#2782D7"
+                label="绑定邮箱"
+                sub={user.email ? user.email : '未绑定，可用于验证码登录'}
+                onPress={() => navigation.navigate('BindEmail')}
+              />
+              <Row
                 icon="key-outline"
                 color="#F59E0B"
                 label="修改登录密码"

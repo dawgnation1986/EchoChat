@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use Filament\Forms\Components\Section;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -48,6 +49,18 @@ class ImSettings extends Page implements HasForms
             'call_voice' => '1',
             'call_video' => '1',
             'call_ring' => '1',
+            // 邮箱验证码 / 注册模式 / SMTP
+            'email_verify_enabled' => '1',
+            'register_mode' => 'normal',
+            'email_smtp_host' => '',
+            'email_smtp_port' => '465',
+            'email_smtp_secure' => 'ssl',
+            'email_smtp_user' => '',
+            'email_smtp_pass' => '',
+            'email_smtp_from' => '',
+            'email_smtp_from_name' => 'EchoChat',
+            'email_code_ttl' => '10',
+            'email_code_interval' => '60',
         ];
     }
 
@@ -62,7 +75,7 @@ class ImSettings extends Page implements HasForms
 
     public static function boolKeys(): array
     {
-        return ['im_register_enabled', 'rtc_enabled', 'call_voice', 'call_video', 'call_ring'];
+        return ['im_register_enabled', 'rtc_enabled', 'call_voice', 'call_video', 'call_ring', 'email_verify_enabled'];
     }
 
     public function mount(): void
@@ -109,6 +122,29 @@ class ImSettings extends Page implements HasForms
                     Toggle::make('call_video')->label('允许视频通话')->inline(false),
                     Toggle::make('call_ring')->label('来电响铃')->inline(false),
                 ]),
+                Section::make('邮箱与注册')
+                    ->description('开启「允许邮箱验证码」后可配合 SMTP 发送验证码；注册模式选「邮箱验证注册」时 App 注册/登录页面会自动切换为邮箱验证码结构')
+                    ->columns(2)
+                    ->schema([
+                        Toggle::make('email_verify_enabled')->label('允许邮箱验证码（绑定邮箱 / 找回 / 验证注册）')->inline(false),
+                        Select::make('register_mode')->label('注册模式')->options([
+                            'normal' => '常规注册（无需邮箱验证）',
+                            'email' => '邮箱验证注册（需要邮箱验证码）',
+                        ])->native(false)->required(),
+                        TextInput::make('email_smtp_host')->label('SMTP 服务器')->placeholder('smtp.qq.com')->maxLength(120),
+                        TextInput::make('email_smtp_port')->label('SMTP 端口')->numeric()->placeholder('465'),
+                        Select::make('email_smtp_secure')->label('加密方式')->options([
+                            'ssl' => 'SSL（常用 465）',
+                            'tls' => 'STARTTLS（常用 587）',
+                            'none' => '不加密（25）',
+                        ])->native(false),
+                        TextInput::make('email_smtp_user')->label('SMTP 账号')->placeholder('name@example.com')->maxLength(120),
+                        TextInput::make('email_smtp_pass')->label('SMTP 密码 / 授权码')->password()->revealable()->maxLength(200),
+                        TextInput::make('email_smtp_from')->label('发件人邮箱')->placeholder('留空则同 SMTP 账号')->maxLength(120),
+                        TextInput::make('email_smtp_from_name')->label('发件人名称')->placeholder('EchoChat')->maxLength(40),
+                        TextInput::make('email_code_ttl')->label('验证码有效期 (分钟)')->numeric()->minValue(1)->maxValue(60),
+                        TextInput::make('email_code_interval')->label('发送间隔 (秒)')->numeric()->minValue(30)->maxValue(600),
+                    ]),
                 Section::make('基础')->schema([
                     Toggle::make('im_register_enabled')->label('开放新用户注册'),
                     TextInput::make('im_announcement')->label('全站公告')->maxLength(300),

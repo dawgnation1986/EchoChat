@@ -37,6 +37,7 @@ require __DIR__ . '/api/plugins.php';
 require __DIR__ . '/api/moments.php';
 require __DIR__ . '/api/friends.php';
 require __DIR__ . '/api/file_helper.php';
+require __DIR__ . '/api/email.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -150,6 +151,10 @@ $routes = [
     ['GET', '/purchases', 'api_purchase_list'],
 
     ['GET', '/users/search', 'api_user_search'],
+    ['GET', '/auth/config', 'api_auth_config'],
+    ['POST', '/email/send-code', 'api_email_send_code'],
+    ['POST', '/email/bind', 'api_email_bind'],
+    ['POST', '/auth/email-login', 'api_email_login'],
     ['GET', '/friends/list', 'api_friend_list'],
     ['GET', '/friends/requests', 'api_friend_requests'],
     ['POST', '/friends/requests', 'api_friend_request_send'],
