@@ -5,6 +5,7 @@ import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import { Api, getToken } from './api';
 import { useAuth } from './auth';
+import { startKeepAliveService, stopKeepAliveService } from './native';
 import { addRealtimeListener } from './realtime';
 
 const CHANNEL_ID = 'echochat-messages';
@@ -80,7 +81,10 @@ export async function registerPushDevice(): Promise<{ token: string; pushEnabled
     if (Platform.OS === 'web') return null;
     if (!(await getNotificationPermission())) return null;
     if (typeof Notifications.getDevicePushTokenAsync !== 'function') return null;
-    const result: any = await Notifications.getDevicePushTokenAsync();
+    const result: any = await Promise.race([
+      Notifications.getDevicePushTokenAsync(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('push token timeout')), 8000)),
+    ]);
     const raw = result?.data;
     const token = typeof raw === 'string' ? raw : raw && typeof raw.token === 'string' ? raw.token : '';
     if (!token) return null;
@@ -197,7 +201,18 @@ function parseTs(s?: string): number {
 export function NotificationWatcher() {
   const { user } = useAuth();
 
-  // 启动 / 登录后：建渠道 → 申请权限 → 注册 FCM 设备 token
+  // 登录后启动后台保活服务（Android 前台服务，不依赖代理/Google）；退出登录时停止
+  useEffect(() => {
+    if (Platform.OS !== 'android') return undefined;
+    if (user) {
+      startKeepAliveService();
+    } else {
+      stopKeepAliveService();
+    }
+    return undefined;
+  }, [user?.id]);
+
+  // 启动 / 登录后：建渠道 → 申请权限 → 注册 FCM 设备 token（备用）
   useEffect(() => {
     if (!user) return undefined;
     let alive = true;
@@ -236,8 +251,8 @@ export function NotificationWatcher() {
       if (!alive || !getToken()) return;
       // 前台：交给应用内顶部通知卡，这里不重复弹系统通知
       if (AppState.currentState === 'active') return;
-      // 服务端 FCM 推送已启用时，后台通知由 FCM 负责，避免与本地通知重复
-      if (await serverPushActive()) return;
+      // Android 走前台保活 + 本地通知（国内网络无需代理）；非 Android 才用服务端 FCM 推送避免重复
+      if (Platform.OS !== 'android' && (await serverPushActive())) return;
       if (!(await getNotificationPermission())) return;
       try {
         const [dm, gr, pref] = await Promise.all([

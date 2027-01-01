@@ -77,6 +77,9 @@ type EchoxNativeModule = {
   deleteAppDataItem?(name: string): Promise<string>;
   installApkFromPath?(path: string): string;
   openPublicFile?(rel: string): boolean;
+  startKeepAlive?(): boolean;
+  stopKeepAlive?(): boolean;
+  isKeepAliveRunning?(): boolean;
 };
 
 export type DeviceRiskStatus = 'clean' | 'compromised' | 'unknown';
@@ -460,6 +463,35 @@ export async function runBuiltinCommand(
 }
 
 export const hasNativePublicStorage = !!nativeModule;
+
+/** 启动 / 停止后台消息保活前台服务（Android：常驻通知栏维持 WebSocket 连接） */
+export function startKeepAliveService(): boolean {
+  if (Platform.OS !== 'android' || !nativeModule) return false;
+  try {
+    if (typeof nativeModule.startKeepAlive !== 'function') return false;
+    return !!nativeModule.startKeepAlive();
+  } catch {
+    return false;
+  }
+}
+
+export function stopKeepAliveService(): void {
+  if (Platform.OS !== 'android' || !nativeModule) return;
+  try {
+    if (typeof nativeModule.stopKeepAlive === 'function') nativeModule.stopKeepAlive();
+  } catch {
+    // 忽略
+  }
+}
+
+export function isKeepAliveServiceRunning(): boolean {
+  if (Platform.OS !== 'android' || !nativeModule) return false;
+  try {
+    return typeof nativeModule.isKeepAliveRunning === 'function' ? !!nativeModule.isKeepAliveRunning() : false;
+  } catch {
+    return false;
+  }
+}
 
 /** 是否已拿到公共目录访问权限（Android 11+ 所有文件访问；旧系统为存储权限） */
 export function hasPublicStorageAccess(): boolean {

@@ -917,6 +917,27 @@ class EchoxNativeModule : Module() {
       }
     }
 
+    /** 后台消息保活前台服务（不依赖 Google / 厂商推送，WS 长连接保持消息实时到达） */
+    Function("startKeepAlive") {
+      try {
+        KeepAliveService.start(context)
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    Function("stopKeepAlive") {
+      try {
+        KeepAliveService.stop(context)
+        true
+      } catch (_: Exception) {
+        false
+      }
+    }
+
+    Function("isKeepAliveRunning") { KeepAliveService.running }
+
     /** 用系统默认应用打开公共目录 EchoxDownload 下的文件（聊天 / 文件传输助手下载后预览） */
     Function("openPublicFile") { rel: String ->
       try {
