@@ -47,6 +47,8 @@ type Props = {
   onGift?: () => void;
   /** 群聊：点 ＋ 面板里的「文件」入口（上传群附件，不传则不显示文件格子） */
   onPickFile?: () => void;
+  /** 额外 ＋ 面板格子（群聊的群公告/群成员/群信息等） */
+  extraActions?: { key: string; label: string; icon: keyof typeof Ionicons.glyphMap; color?: string; onPress: () => void }[];
   /** wechat：语音录完并上传成功后的回调；不传则麦克风保持旧提示 */
   onSendVoice?: (voice: { path: string; url: string; duration: number }) => Promise<void> | void;
   /** wechat 乐观发送：选完图片直接拿到原图 assets（由页面先显示本地图片再上传） */
@@ -82,6 +84,7 @@ export function MessageComposer({
   onRedPacket,
   onGift,
   onPickFile,
+  extraActions,
   onSendVoice,
   onSendAssets,
   onSendVoiceLocal,
@@ -505,7 +508,13 @@ export function MessageComposer({
   };
 
   const renderPlusPanel = () => (
-    <View style={[styles.plusPanel, { backgroundColor: isWechat ? '#F7F7F7' : t.card }]}>
+    <View
+      style={[
+        styles.plusPanel,
+        { backgroundColor: isWechat ? '#F7F7F7' : t.card },
+        isWechat && extraActions?.length ? { height: 232 } : null,
+      ]}
+    >
       <Press onPress={isWechat ? chooseImagesDirect : chooseImagesPending} hitSlop={4}>
         <View style={styles.plusTileWrap}>
           <View style={[styles.plusTile, { backgroundColor: soft ? t.sunken : '#ffffff' }]}>
@@ -570,6 +579,25 @@ export function MessageComposer({
           <Text style={[styles.plusLabel, { color: t.muted }]}>表情包</Text>
         </View>
       </Press>
+      {isWechat && extraActions?.length
+        ? extraActions.map((item) => (
+            <Press
+              key={item.key}
+              hitSlop={4}
+              onPress={() => {
+                setPanel(null);
+                item.onPress();
+              }}
+            >
+              <View style={styles.plusTileWrap}>
+                <View style={[styles.plusTile, { backgroundColor: soft ? t.sunken : '#ffffff' }]}>
+                  <Ionicons name={item.icon} size={26} color={item.color || '#576B95'} />
+                </View>
+                <Text style={[styles.plusLabel, { color: t.muted }]}>{item.label}</Text>
+              </View>
+            </Press>
+          ))
+        : null}
       <Text style={[styles.plusHint, { color: t.faint }]}>
         {isWechat ? '选图后直接发送，单张 ≤ 6MB' : '支持图片 + 文字一起发，单张 ≤ 6MB'}
       </Text>

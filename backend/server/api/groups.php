@@ -620,13 +620,25 @@ function api_group_messages(int $id): void
             ->execute([$newest, $id, $uid]);
     }
     $fileIds = [];
+    $rpIds = [];
     $senderIds = [];
     foreach ($rows as $r) {
         if ((int)$r['file_id'] > 0) {
             $fileIds[] = (int)$r['file_id'];
         }
+        if ((int)($r['red_packet_id'] ?? 0) > 0) {
+            $rpIds[] = (int)$r['red_packet_id'];
+        }
         if ((int)$r['user_id'] > 0) {
             $senderIds[] = (int)$r['user_id'];
+        }
+    }
+    $rpMap = [];
+    if ($rpIds && function_exists('red_packets_map')) {
+        try {
+            $rpMap = red_packets_map($rpIds, $uid);
+        } catch (Throwable $e) {
+            $rpMap = [];
         }
     }
     $fileMap = [];
@@ -659,6 +671,8 @@ function api_group_messages(int $id): void
             'images' => content_images_public($r['images'] ?? null),
             'voice' => content_voice_public($r['voice'] ?? null),
             'file' => (int)$r['file_id'] > 0 ? ($fileMap[(int)$r['file_id']] ?? null) : null,
+            'red_packet_id' => (int)($r['red_packet_id'] ?? 0),
+            'red_packet' => ((int)($r['red_packet_id'] ?? 0) > 0 ? ($rpMap[(int)$r['red_packet_id']] ?? null) : null),
             'created_at' => (string)$r['created_at'],
             'sender' => $sender,
             'sender_group_nickname' => $mInfo ? $mInfo['nickname'] : '',

@@ -96,6 +96,11 @@ function red_packet_tip_insert(PDO $pdo, array $packet, int $claimerId): void
             "INSERT INTO direct_messages (from_id, to_id, content, type, red_packet_id, read_at, created_at)
              VALUES (?,?,?,'red_packet_tip',?,NOW(),NOW())"
         )->execute([$claimerId, (int)$packet['from_id'], '', $pid]);
+    } elseif ((string)($packet['scene'] ?? '') === 'chat_group') {
+        $pdo->prepare(
+            "INSERT INTO chat_group_messages (group_id, user_id, content, type, red_packet_id, created_at)
+             VALUES (?,?,?,'red_packet_tip',?,NOW())"
+        )->execute([(int)$packet['to_id'], $claimerId, '', $pid]);
     } else {
         $pdo->prepare(
             "INSERT INTO messages (user_id, content, type, red_packet_id, created_at)
@@ -110,8 +115,10 @@ function api_red_packet_create(): void
     $user = require_user();
     pay_guard($user);
     $uid = (int)$user['id'];
-    $scene = (string)input('scene', 'group') === 'dm' ? 'dm' : 'group';
-    $toId = $scene === 'dm' ? int_input('to_id') : 0;
+    $rawScene = (string)input('scene', 'group');
+    $groupId = int_input('group_id', 0);
+    $scene = $rawScene === 'dm' ? 'dm' : ($groupId > 0 ? 'chat_group' : 'group');
+    $toId = $scene === 'dm' ? int_input('to_id') : ($scene === 'chat_group' ? $groupId : 0);
     if ($scene === 'dm') {
         if ($toId <= 0) {
             json_fail('请选择收红包的人');
@@ -120,6 +127,28 @@ function api_red_packet_create(): void
             json_fail('不能给自己发红包');
         }
         social_user($toId);
+    } elseif ($scene === 'chat_group') {
+        if ($groupId <= 0) {
+            json_fail('群聊不存在');
+        }
+        $gst = db()->prepare('SELECT * FROM chat_groups WHERE id = ? AND status = 1 LIMIT 1');
+        $gst->execute([$groupId]);
+        $groupRow = $gst->fetch();
+        if (!$groupRow) {
+            json_fail('群聊不存在或已解散', 404, 404);
+        }
+        $mst = db()->prepare('SELECT * FROM chat_group_members WHERE group_id = ? AND user_id = ? AND status = 1 LIMIT 1');
+        $mst->execute([$groupId, $uid]);
+        $memberRow = $mst->fetch();
+        if (!$memberRow) {
+            json_fail('你不在这个群里，不能发红包', 403, 403);
+        }
+        if ((int)$groupRow['muted_all'] === 1) {
+            json_fail('全员禁言中，暂时不能发红包', 403, 403);
+        }
+        if (!empty($memberRow['muted_until']) && strtotime((string)$memberRow['muted_until']) > time()) {
+            json_fail('你已被禁言，暂时不能发红包', 403, 403);
+        }
     }
 
     $rawAmount = trim((string)input('amount', ''));
@@ -171,6 +200,11 @@ function api_red_packet_create(): void
                 'INSERT INTO direct_messages (from_id, to_id, content, red_packet_id, created_at) VALUES (?,?,?,?,NOW())'
             )->execute([$uid, $toId, $greeting, $packetId]);
             $messageId = (int)$pdo->lastInsertId();
+        } elseif ($scene === 'chat_group') {
+            $pdo->prepare(
+                "INSERT INTO chat_group_messages (group_id, user_id, content, type, red_packet_id, created_at) VALUES (?,?,?,'red_packet',?,NOW())"
+            )->execute([$toId, $uid, $greeting, $packetId]);
+            $messageId = (int)$pdo->lastInsertId();
         } else {
             $pdo->prepare(
                 'INSERT INTO messages (user_id, content, type, red_packet_id, created_at) VALUES (?,?,\'red_packet\',?,NOW())'
@@ -188,6 +222,13 @@ function api_red_packet_create(): void
     }
 
     $senderName = $user['nickname'] ?: $user['username'];
+    if ($scene === 'chat_group' && function_exists('ws_emit') && function_exists('group_active_member_ids')) {
+        try {
+            ws_emit(group_active_member_ids($toId), ['type' => 'group_update', 'group_id' => $toId]);
+        } catch (Throwable $e) {
+            // 忽略推送异常，客户端轮询兜底
+        }
+    }
     if ($scene === 'dm') {
         if (function_exists('service_bridge_dm')) {
             service_bridge_dm($uid, $toId, '[红包] ' . $greeting);
@@ -246,6 +287,14 @@ function api_red_packet_open(int $id): void
             $pdo->rollBack();
             json_fail('这个红包不是发给你的', 403, 403);
         }
+        if ((string)$packet['scene'] === 'chat_group') {
+            $gm = db()->prepare('SELECT id FROM chat_group_members WHERE group_id = ? AND user_id = ? AND status = 1 LIMIT 1');
+            $gm->execute([(int)$packet['to_id'], $uid]);
+            if (!$gm->fetch()) {
+                $pdo->rollBack();
+                json_fail('你不在这个群里，不能领取该红包', 403, 403);
+            }
+        }
 
         // 超过 24 小时没人领：退回发件人余额
         $createdAt = strtotime((string)$packet['created_at']) ?: time();
@@ -301,6 +350,14 @@ function api_red_packet_open(int $id): void
         $uid,
         0
     );
+
+    if ((string)$packet['scene'] === 'chat_group' && function_exists('ws_emit') && function_exists('group_active_member_ids')) {
+        try {
+            ws_emit(group_active_member_ids((int)$packet['to_id']), ['type' => 'group_update', 'group_id' => (int)$packet['to_id']]);
+        } catch (Throwable $e) {
+            // 忽略
+        }
+    }
 
     json_ok([
         'red_packet' => $publicPacket,

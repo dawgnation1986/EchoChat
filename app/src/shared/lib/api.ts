@@ -1204,6 +1204,8 @@ export type GroupMessage = {
   images?: string[];
   voice?: VoiceMessage | null;
   file?: GroupFile | null;
+  red_packet_id?: number;
+  red_packet?: any | null;
   created_at: string;
   sender?: User | null;
   sender_group_nickname?: string;
@@ -1521,10 +1523,10 @@ export const Api = {
   callHistory: () => request<{ list: any[] }>('/call/history'),
   callVoice: (id: number) => request<CallInfo>('/call/voice', { method: 'POST', body: { id } }),
 
-  sendRedPacket: (scene: 'dm' | 'group', amount: string, greeting: string, toId = 0, cover = 'default', pay?: PayAuth) =>
+  sendRedPacket: (scene: 'dm' | 'group', amount: string, greeting: string, toId = 0, cover = 'default', pay?: PayAuth, groupId = 0) =>
     request<{ id: number; message_id: number; balance: string }>('/redpackets', {
       method: 'POST',
-      body: { scene, to_id: toId, amount, greeting, cover, ...(pay || {}) },
+      body: { scene, to_id: toId, group_id: groupId, amount, greeting, cover, ...(pay || {}) },
     }),
 
   openRedPacket: (id: number) =>

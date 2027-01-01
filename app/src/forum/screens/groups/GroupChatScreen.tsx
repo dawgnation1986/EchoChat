@@ -7,7 +7,7 @@ import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from '
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Api, ApiError, GroupInfo, GroupMessage } from '../../../shared/lib/api';
+import { Api, ApiError, GroupInfo, GroupMessage, RedPacketInfo } from '../../../shared/lib/api';
 import { useAuth } from '../../../shared/lib/auth';
 import { useKeyboardHeight } from '../../../shared/lib/keyboard';
 import { useOptimistic } from '../../../shared/lib/optimistic';
@@ -21,6 +21,8 @@ import { RichText } from '../../../shared/components/rich-text';
 import { MessageImages } from '../../../shared/components/message-images';
 import { MessageComposer } from '../../../shared/components/message-composer';
 import { VoiceBubble } from '../../../shared/components/voice-bubble';
+import { RedPacketBubble, RedPacketModal, RedPacketSendModal, RedPacketTip } from '../../../shared/components/red-packet';
+import { askPayAuth } from '../../../shared/components/PayAuth';
 import { RootStackParamList } from '../../../shared/navigation';
 import { colors, shadow } from '../../../shared/theme/theme';
 import { useTheme } from '../../../shared/theme/theme-mode';
@@ -58,6 +60,8 @@ export function GroupChatScreen() {
   const { pending, sendPending } = useOptimistic();
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [redSendOpen, setRedSendOpen] = useState(false);
+  const [packetModal, setPacketModal] = useState<{ packet: RedPacketInfo; fromName: string; fromAvatar?: string } | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const lastIdRef = useRef(0);
   const aliveRef = useRef(true);
@@ -269,6 +273,10 @@ export function GroupChatScreen() {
                   </View>
                 );
               }
+              if (item.type === 'red_packet_tip') {
+                if (!item.red_packet) return null;
+                return <RedPacketTip key={item.id} packet={item.red_packet} viewerId={user?.id} />;
+              }
               const mine = item.user_id === user.id;
               const senderName = item.sender_group_nickname || item.sender?.nickname || item.sender?.username || '群友';
               const tag = roleLabel(item.sender_role);
@@ -297,7 +305,18 @@ export function GroupChatScreen() {
                       ) : null}
                       <Text style={[styles.metaTime, { color: t.faint }]}>{timeAgo(item.created_at)}</Text>
                     </View>
-                    {item.file ? (
+                    {item.red_packet ? (
+                      <RedPacketBubble
+                        packet={item.red_packet}
+                        onPress={() =>
+                          setPacketModal({
+                            packet: item.red_packet as RedPacketInfo,
+                            fromName: item.sender?.nickname || item.sender?.username || '群友',
+                            fromAvatar: item.sender?.avatar,
+                          })
+                        }
+                      />
+                    ) : item.file ? (
                       <Press onPress={() => Linking.openURL(item.file!.url).catch(() => toast.show('无法打开文件'))}>
                         <View style={[styles.fileCard, { backgroundColor: t.card, borderColor: t.line }]}>
                           <View style={styles.fileIcon}>
@@ -376,9 +395,44 @@ export function GroupChatScreen() {
             onSendAssets={sendAssets}
             onSendVoiceLocal={sendVoiceLocal}
             onPickFile={pickFile}
+            onRedPacket={user ? () => setRedSendOpen(true) : () => navigation.navigate('Login')}
+            extraActions={[
+              { key: 'notice', label: '群公告', icon: 'megaphone-outline', color: '#2782D7', onPress: () => navigation.navigate('GroupNotice', { id }) },
+              { key: 'members', label: '群成员', icon: 'people-outline', color: '#07C160', onPress: () => navigation.navigate('GroupInfo', { id }) },
+              { key: 'info', label: '群信息', icon: 'information-circle-outline', color: '#F59E0B', onPress: () => navigation.navigate('GroupInfo', { id }) },
+            ]}
           />
         )}
       </KeyboardAvoidingView>
+
+      <RedPacketSendModal
+        visible={redSendOpen}
+        scene="group"
+        balance={user?.cash ?? ''}
+        onClose={() => setRedSendOpen(false)}
+        onSent={async (amount, greeting, cover) => {
+          setRedSendOpen(false);
+          const pay = await askPayAuth({ subject: '群红包', amount: `￥${amount}` });
+          if (!pay) throw Object.assign(new Error('已取消支付'), { silent: true });
+          await Api.sendRedPacket('group', amount, greeting, 0, cover, pay, id);
+          await poll();
+          setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+        }}
+      />
+
+      <RedPacketModal
+        visible={!!packetModal}
+        packet={packetModal?.packet || null}
+        fromName={packetModal?.fromName || '群友'}
+        fromAvatar={packetModal?.fromAvatar}
+        onClose={() => setPacketModal(null)}
+        onClaimed={(rp) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.red_packet && m.red_packet.id === rp.id ? { ...m, red_packet: rp } : m)),
+          );
+          poll().then(() => setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80));
+        }}
+      />
     </View>
   );
 }
