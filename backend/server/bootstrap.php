@@ -556,6 +556,14 @@ function notify(
     } catch (Throwable $ex) {
         log_line('notify fail: ' . $ex->getMessage());
     }
+    // 离线推送（FCM）：与站内通知同一触发点
+    if (function_exists('push_handle_notify')) {
+        try {
+            push_handle_notify($userId, $type, $title, $content, $actorId);
+        } catch (Throwable $ex) {
+            log_line('notify push fail: ' . $ex->getMessage());
+        }
+    }
 }
 
 /** 记录一条回生点流水 */

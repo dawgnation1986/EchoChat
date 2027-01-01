@@ -117,6 +117,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      const pushToken = await AsyncStorage.getItem('echox:fcm_token');
+      if (pushToken) {
+        await Api.unregisterPushToken(pushToken).catch(() => undefined);
+      }
+    } catch {
+      // 忽略推送注销异常
+    }
+    await AsyncStorage.multiRemove(['echox:fcm_token', 'echox:push_enabled']).catch(() => undefined);
+    try {
       await Api.logout();
     } catch {
       // 忽略退出接口异常，本地状态照常清理

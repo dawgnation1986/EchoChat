@@ -14,6 +14,7 @@ import {
   ensureNotificationPermission,
   getNotificationPermission,
   openNotificationSettings,
+  registerPushDevice,
 } from '../../lib/notifications';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -97,6 +98,7 @@ export function SettingsScreen() {
     const ok = await ensureNotificationPermission(true);
     setNotifyOn(ok);
     if (ok) {
+      registerPushDevice().catch(() => undefined);
       toast.show('已开启消息通知');
     } else {
       toast.show('未获得通知权限，请在系统设置中开启');

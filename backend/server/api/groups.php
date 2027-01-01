@@ -721,6 +721,11 @@ function api_group_send(int $id): void
     db()->prepare('UPDATE chat_groups SET updated_at = NOW() WHERE id = ?')->execute([$id]);
     $msgId = (int)db()->lastInsertId();
     ws_emit(group_active_member_ids($id), ['type' => 'group_update', 'group_id' => $id]);
+    if (function_exists('push_group_message')) {
+        $senderName = trim((string)($user['nickname'] ?? '')) ?: (string)($user['username'] ?? '');
+        $preview = $voice ? '[语音]' : ($images ? '[图片]' : $content);
+        push_group_message($id, $uid, $senderName, $preview);
+    }
     json_ok(['id' => $msgId], '已发送');
 }
 
@@ -784,6 +789,10 @@ function api_group_upload_file(int $id): void
     $msgId = (int)db()->lastInsertId();
     db()->prepare('UPDATE chat_groups SET updated_at = NOW() WHERE id = ?')->execute([$id]);
     ws_emit(group_active_member_ids($id), ['type' => 'group_update', 'group_id' => $id]);
+    if (function_exists('push_group_message')) {
+        $senderName = trim((string)($user['nickname'] ?? '')) ?: (string)($user['username'] ?? '');
+        push_group_message($id, $uid, $senderName, '[文件] ' . $name);
+    }
     json_ok([
         'id' => $msgId,
         'file' => [

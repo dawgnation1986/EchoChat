@@ -228,6 +228,10 @@ function api_red_packet_create(): void
         } catch (Throwable $e) {
             // 忽略推送异常，客户端轮询兜底
         }
+        if (function_exists('push_group_message')) {
+            $senderLabel = trim((string)($user['nickname'] ?? '')) ?: (string)($user['username'] ?? '');
+            push_group_message((int)$toId, $uid, $senderLabel, '[红包] ' . $greeting);
+        }
     }
     if ($scene === 'dm') {
         if (function_exists('service_bridge_dm')) {

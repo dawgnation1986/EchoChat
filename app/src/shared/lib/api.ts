@@ -1752,6 +1752,11 @@ export const Api = {
   resetUserQr: () => request<{ seed: string }>('/user/qr-reset', { method: 'POST' }),
   userQrCard: (payload: { qr_png: string; note?: string }) =>
     request<{ path: string; url: string }>('/user/qr-card', { method: 'POST', body: payload }),
+  registerPushToken: (payload: { token: string; platform?: string; device?: string }) =>
+    request<{ registered: boolean; push_enabled: boolean }>('/push/register', { method: 'POST', body: payload }),
+  unregisterPushToken: (token: string) =>
+    request<{ removed: boolean }>('/push/unregister', { method: 'POST', body: { token } }),
+  pushStatus: () => request<{ push_enabled: boolean; tokens: number }>('/push/status'),
   verifyUserQr: (userId: number, seed: string) =>
     request<{ valid: boolean; reason?: string }>(
       `/user/qr/verify?user_id=${userId}&seed=${encodeURIComponent(seed)}`,

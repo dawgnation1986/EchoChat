@@ -9,15 +9,20 @@ import { addRealtimeListener } from './realtime';
 
 const CHANNEL_ID = 'echochat-messages';
 const LAST_KEY = 'echox:last_unread';
+const FCM_TOKEN_KEY = 'echox:fcm_token';
+const PUSH_ENABLED_KEY = 'echox:push_enabled';
 
 type NoticePayload = { title: string; body: string; data?: Record<string, unknown> };
 
-/** 通知中心前台展示方式（后台/锁屏通知由系统渲染） */
+/**
+ * 前台通知处理：App 在前台时不弹系统通知（改用应用内顶部通知卡，避免双弹）；
+ * 后台 / 锁屏通知由系统直接展示，不经过这里。
+ */
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
+    shouldShowBanner: false,
+    shouldShowList: false,
+    shouldPlaySound: false,
     shouldSetBadge: false,
   }),
 });
@@ -52,6 +57,45 @@ export async function getNotificationPermission(): Promise<boolean> {
     return !!current.granted;
   } catch {
     return false;
+  }
+}
+
+/** 服务端 FCM 推送是否已启用（后台配置了服务账号且设备注册成功） */
+export async function serverPushActive(): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(PUSH_ENABLED_KEY)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 注册当前设备的 FCM 推送 token 到后端：
+ * - 用 expo-notifications 的 getDevicePushTokenAsync() 拿原生 FCM token；
+ * - 后端返回 push_enabled 表示服务端是否配好 Firebase 服务账号；
+ * - 返回 null 表示暂不可用（无权限 / Web / 原生模块未初始化）。
+ */
+export async function registerPushDevice(): Promise<{ token: string; pushEnabled: boolean } | null> {
+  try {
+    if (Platform.OS === 'web') return null;
+    if (!(await getNotificationPermission())) return null;
+    if (typeof Notifications.getDevicePushTokenAsync !== 'function') return null;
+    const result: any = await Notifications.getDevicePushTokenAsync();
+    const raw = result?.data;
+    const token = typeof raw === 'string' ? raw : raw && typeof raw.token === 'string' ? raw.token : '';
+    if (!token) return null;
+    await AsyncStorage.setItem(FCM_TOKEN_KEY, token).catch(() => undefined);
+    const res = await Api.registerPushToken({
+      token,
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      device: Platform.OS,
+    });
+    const pushEnabled = !!res?.push_enabled;
+    await AsyncStorage.setItem(PUSH_ENABLED_KEY, pushEnabled ? '1' : '0').catch(() => undefined);
+    return { token, pushEnabled };
+  } catch {
+    // 没配 google-services.json 或设备不支持 FCM 时忽略，后续继续用 WS 本地通知兜底
+    return null;
   }
 }
 
@@ -153,10 +197,33 @@ function parseTs(s?: string): number {
 export function NotificationWatcher() {
   const { user } = useAuth();
 
-  // 启动 / 登录后申请通知权限并建渠道
+  // 启动 / 登录后：建渠道 → 申请权限 → 注册 FCM 设备 token
   useEffect(() => {
+    if (!user) return undefined;
+    let alive = true;
     ensureNotificationChannel().catch(() => undefined);
-    if (user) ensureNotificationPermission().catch(() => undefined);
+    (async () => {
+      const granted = await ensureNotificationPermission().catch(() => false);
+      if (granted && alive) await registerPushDevice();
+    })();
+    let tokenSub: { remove: () => void } | null = null;
+    try {
+      if (typeof Notifications.addPushTokenListener === 'function') {
+        tokenSub = Notifications.addPushTokenListener(() => {
+          registerPushDevice().catch(() => undefined);
+        });
+      }
+    } catch {
+      // 旧版原生模块没有 token 刷新监听时忽略
+    }
+    return () => {
+      alive = false;
+      try {
+        tokenSub?.remove();
+      } catch {
+        // 忽略
+      }
+    };
   }, [user?.id]);
 
   useEffect(() => {
@@ -169,6 +236,8 @@ export function NotificationWatcher() {
       if (!alive || !getToken()) return;
       // 前台：交给应用内顶部通知卡，这里不重复弹系统通知
       if (AppState.currentState === 'active') return;
+      // 服务端 FCM 推送已启用时，后台通知由 FCM 负责，避免与本地通知重复
+      if (await serverPushActive()) return;
       if (!(await getNotificationPermission())) return;
       try {
         const [dm, gr, pref] = await Promise.all([

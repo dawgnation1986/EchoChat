@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "877296182772",
+    "project_id": "echochat-dceaa",
+    "storage_bucket": "echochat-dceaa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:877296182772:android:41384af9327375f45f45a1",
+        "android_client_info": {
+          "package_name": "com.echochat.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDf1L_BdU_f6PsmAZjP3yb6lGqEGHKRfyg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

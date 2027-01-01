@@ -40,6 +40,7 @@ require __DIR__ . '/api/file_helper.php';
 require __DIR__ . '/api/email.php';
 require __DIR__ . '/api/favorites.php';
 require __DIR__ . '/api/qr_card.php';
+require __DIR__ . '/api/push.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
@@ -229,6 +230,9 @@ $routes = [
     ['POST', '/user/qr-card', 'api_user_qr_card'],
     ['POST', '/user/qr-reset', 'api_user_qr_reset'],
     ['GET', '/user/qr/verify', 'api_user_qr_verify'],
+    ['POST', '/push/register', 'api_push_register'],
+    ['POST', '/push/unregister', 'api_push_unregister'],
+    ['GET', '/push/status', 'api_push_status'],
     ['GET', '/moments', 'api_moments_feed'],
     ['GET', '/moments/cover', 'api_moment_cover_get'],
     ['POST', '/moments/cover', 'api_moment_cover_set'],
