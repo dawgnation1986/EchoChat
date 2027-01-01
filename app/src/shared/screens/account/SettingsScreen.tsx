@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,11 @@ import { useAuth } from '../../lib/auth';
 import { Backdrop, Btn, Field, Press, useToast } from '../../components/ui';
 import { RootStackParamList } from '../../navigation';
 import { UpdatePanel, currentVersionName } from '../../lib/update';
+import {
+  ensureNotificationPermission,
+  getNotificationPermission,
+  openNotificationSettings,
+} from '../../lib/notifications';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -66,10 +71,38 @@ export function SettingsScreen() {
   const toast = useToast();
   const { user, logout } = useAuth();
 
+  const [notifyOn, setNotifyOn] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [changing, setChanging] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      getNotificationPermission()
+        .then((ok) => setNotifyOn(ok))
+        .catch(() => undefined);
+    }, []),
+  );
+
+  const onNotificationPress = async () => {
+    if (Platform.OS === 'web') {
+      toast.show('网页端请在浏览器地址栏的网站设置里允许通知');
+      return;
+    }
+    if (notifyOn) {
+      openNotificationSettings();
+      return;
+    }
+    const ok = await ensureNotificationPermission(true);
+    setNotifyOn(ok);
+    if (ok) {
+      toast.show('已开启消息通知');
+    } else {
+      toast.show('未获得通知权限，请在系统设置中开启');
+      openNotificationSettings();
+    }
+  };
 
   const changePassword = async () => {
     if (!oldPassword || !newPassword) return toast.show('请填写原密码与新密码');
@@ -177,6 +210,14 @@ export function SettingsScreen() {
 
         {/* 通用 */}
         <View style={styles.section}>
+          <Row
+            icon="notifications-outline"
+            color="#07C160"
+            label="新消息通知"
+            sub="私信、群聊消息在后台时通过系统通知提醒"
+            value={Platform.OS === 'web' ? '浏览器通知' : notifyOn ? '已开启' : '未开启'}
+            onPress={onNotificationPress}
+          />
           <Row icon="wallet-outline" color="#07C160" label="余额与充值" sub="余额与充值记录" onPress={() => navigation.navigate('Recharge')} />
           <Row icon="location-outline" color="#F97316" label="收货地址" sub="礼物收货地址管理" onPress={() => navigation.navigate('Addresses')} />
           <Row icon="headset-outline" color="#2782D7" label="联系客服" onPress={() => navigation.navigate('ServiceSessions')} />

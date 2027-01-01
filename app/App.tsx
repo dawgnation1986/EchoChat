@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/shared/lib/auth';
 import { AppNavigator } from './src/shared/navigation';
 import { NotificationWatcher } from './src/shared/lib/notifications';
+import { NotificationTapHandler } from './src/shared/components/notification-tap';
 import { MessagePopupHost, MessagePopupWatcher } from './src/shared/components/message-popup';
 import { AgreementGate } from './src/shared/screens/system/AgreementScreen';
 import { SplashOverlay } from './src/shared/components/splash';
@@ -72,6 +73,7 @@ export default function App() {
                   <AppNavigator />
                   <UpdateGate />
                   <NotificationWatcher />
+                  <NotificationTapHandler />
                   <MessagePopupWatcher />
                   <MessagePopupHost />
                 </AgreementGate>

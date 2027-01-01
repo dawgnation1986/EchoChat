@@ -72,7 +72,13 @@
         }
       ],
       "expo-font",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "color": "#07C160",
+          "defaultChannel": "echochat-messages"
+        }
+      ],
       [
         "expo-location",
         {
