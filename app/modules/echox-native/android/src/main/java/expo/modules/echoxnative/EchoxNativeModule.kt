@@ -938,6 +938,15 @@ class EchoxNativeModule : Module() {
 
     Function("isPushServiceRunning") { KeepAliveService.running }
 
+    Function("isIgnoringBatteryOptimizations") {
+      try {
+        val pm = context.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+        pm.isIgnoringBatteryOptimizations(context.packageName)
+      } catch (_: Exception) {
+        false
+      }
+    }
+
     Function("getPushServiceStatus") {
       org.json.JSONObject()
         .put("running", KeepAliveService.running)

@@ -81,6 +81,7 @@ type EchoxNativeModule = {
   stopPushService?(): boolean;
   isPushServiceRunning?(): boolean;
   getPushServiceStatus?(): string;
+  isIgnoringBatteryOptimizations?(): boolean;
 };
 
 export type DeviceRiskStatus = 'clean' | 'compromised' | 'unknown';
@@ -492,6 +493,17 @@ export function isKeepAliveServiceRunning(): boolean {
   if (Platform.OS !== 'android' || !nativeModule) return false;
   try {
     return typeof nativeModule.isPushServiceRunning === 'function' ? !!nativeModule.isPushServiceRunning() : false;
+  } catch {
+    return false;
+  }
+}
+
+export function isIgnoringBatteryOptimizations(): boolean {
+  if (Platform.OS !== 'android' || !nativeModule) return false;
+  try {
+    return typeof nativeModule.isIgnoringBatteryOptimizations === 'function'
+      ? !!nativeModule.isIgnoringBatteryOptimizations()
+      : false;
   } catch {
     return false;
   }

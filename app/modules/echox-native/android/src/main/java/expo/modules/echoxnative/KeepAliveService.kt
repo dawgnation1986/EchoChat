@@ -8,6 +8,9 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -54,9 +57,11 @@ class KeepAliveService : Service() {
     const val KEY_UID = "uid"
     const val KEY_LAST = "last_key"
 
-    const val CHANNEL_KEEPALIVE = "echochat-keepalive"
+    const val CHANNEL_KEEPALIVE = "echochat-keepalive-v2"
     const val CHANNEL_MESSAGES = "echochat-messages-v2"
     const val NOTIF_KEEPALIVE = 42001
+    const val JOB_RESTART = 5021
+    const val JOB_WATCHDOG = 5022
 
     @Volatile
     var running: Boolean = false
@@ -114,9 +119,43 @@ class KeepAliveService : Service() {
       }
     }
 
+    /** 用 JobScheduler 立即安排一次重启尝试（国产 ROM 划掉任务会清 Alarm，但 JobScheduler 往往还保留） */
+    fun scheduleRestartJob(ctx: Context, delayMs: Long = 800L, periodic: Boolean = false) {
+      try {
+        val jm = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
+        val comp = ComponentName(ctx, RestartJobService::class.java)
+        val builder = if (periodic) {
+          JobInfo.Builder(JOB_WATCHDOG, comp)
+            .setPeriodic(15 * 60 * 1000L)
+            .setPersisted(true)
+        } else {
+          JobInfo.Builder(JOB_RESTART, comp)
+            .setMinimumLatency(delayMs.coerceAtLeast(0L))
+            .setOverrideDeadline(delayMs.coerceAtLeast(1000L) + 3000L)
+            .setPriority(JobInfo.PRIORITY_HIGH)
+        }
+        jm.schedule(builder.build())
+      } catch (_: Exception) {
+      }
+    }
+
+    fun cancelWatchdogJob(ctx: Context) {
+      try {
+        val jm = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
+        jm.cancel(JOB_WATCHDOG)
+      } catch (_: Exception) {
+      }
+    }
+
     fun stop(ctx: Context) {
       try {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+      } catch (_: Exception) {
+      }
+      try {
+        val jm = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler
+        jm?.cancel(JOB_RESTART)
+        jm?.cancel(JOB_WATCHDOG)
       } catch (_: Exception) {
       }
       try {
@@ -226,7 +265,16 @@ class KeepAliveService : Service() {
         handler.removeCallbacksAndMessages(null)
         connectSocket()
       }
+      // 立刻再次 startForegroundService 重申前台身份（ROM 划卡时可能削弱服务优先级）
+      try {
+        val self = Intent(this, KeepAliveService::class.java).apply { action = ACTION_START }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(self) else startService(self)
+      } catch (_: Exception) {
+      }
+      // 三重兜底：Alarm 看门狗 + JobScheduler 立即重启 + 周期 Job 看门狗
       scheduleWatchdog(1500L)
+      scheduleRestartJob(this, 800L)
+      scheduleRestartJob(this, 0L, true)
     }
   }
 
@@ -271,8 +319,9 @@ class KeepAliveService : Service() {
         .setContentText("正在保持消息连接")
         .setOngoing(true)
         .setShowWhen(false)
-        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setPriority(NotificationCompat.PRIORITY_MAX)
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
+        .setSilent(true)
         .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       if (pi != null) {
         builder.setContentIntent(pi)
@@ -297,16 +346,19 @@ class KeepAliveService : Service() {
     try {
       val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
       if (mgr.getNotificationChannel(CHANNEL_KEEPALIVE) != null) return
+      // 国产 ROM（ColorOS/MIUI 等）会把 LOW 重要级的前台服务通知判定为「非核心」直接强杀，
+      // 这里用 HIGH 重要级但关闭声音/震动/角标，让系统仍按前台服务保护，同时不打扰用户。
       val channel = NotificationChannel(
         CHANNEL_KEEPALIVE,
         "后台消息连接",
-        NotificationManager.IMPORTANCE_LOW
+        NotificationManager.IMPORTANCE_HIGH
       ).apply {
         description = "保持消息实时连接，及时接收新消息"
         setShowBadge(false)
         enableLights(false)
         enableVibration(false)
         setSound(null, null)
+        lockscreenVisibility = Notification.VISIBILITY_SECRET
       }
       mgr.createNotificationChannel(channel)
     } catch (_: Exception) {

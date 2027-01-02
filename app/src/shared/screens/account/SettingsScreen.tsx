@@ -18,7 +18,7 @@ import {
   registerPushDevice,
   requestIgnoreBatteryOptimizations,
 } from '../../lib/notifications';
-import { getKeepAliveServiceStatus } from '../../lib/native';
+import { getKeepAliveServiceStatus, isIgnoringBatteryOptimizations } from '../../lib/native';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -76,7 +76,7 @@ export function SettingsScreen() {
   const { user, logout } = useAuth();
 
   const [notifyOn, setNotifyOn] = useState(false);
-  const [keepAlive, setKeepAlive] = useState({ running: false, ws: false });
+  const [keepAlive, setKeepAlive] = useState({ running: false, ws: false, batteryOk: true });
   const [showPassword, setShowPassword] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -88,7 +88,7 @@ export function SettingsScreen() {
         .then((ok) => setNotifyOn(ok))
         .catch(() => undefined);
       const st = getKeepAliveServiceStatus();
-      setKeepAlive({ running: st.running, ws: st.ws });
+      setKeepAlive({ running: st.running, ws: st.ws, batteryOk: isIgnoringBatteryOptimizations() });
     }, []),
   );
 
@@ -251,9 +251,11 @@ export function SettingsScreen() {
               Platform.OS === 'web'
                 ? '网页端无需'
                 : keepAlive.running
-                  ? keepAlive.ws
-                    ? '运行中'
-                    : '连接中'
+                  ? keepAlive.batteryOk
+                    ? keepAlive.ws
+                      ? '运行中'
+                      : '连接中'
+                    : '电池未放行'
                   : '未运行'
             }
             onPress={onKeepAlivePress}
