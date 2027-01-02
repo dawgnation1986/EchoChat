@@ -212,6 +212,29 @@ export async function openAutoStartSettings(): Promise<boolean> {
   }
 }
 
+/** Android 14+ 打开「全屏通知」权限设置（锁屏来电直接弹出接听界面用） */
+export async function openFullScreenIntentSettings(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const pkg = Constants.expoConfig?.android?.package || 'com.echochat.app';
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const IntentLauncher = require('expo-intent-launcher');
+    try {
+      await IntentLauncher.startActivityAsync('android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT', {
+        data: `package:${pkg}`,
+      });
+      return true;
+    } catch {
+      await IntentLauncher.startActivityAsync('android.settings.APPLICATION_DETAILS_SETTINGS', {
+        data: `package:${pkg}`,
+      });
+      return true;
+    }
+  } catch {
+    return false;
+  }
+}
+
 /** 服务端 FCM 推送是否已启用（备用方案，当前默认休眠，主要靠原生 WS 服务） */
 export async function serverPushActive(): Promise<boolean> {
   try {

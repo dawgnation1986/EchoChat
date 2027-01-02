@@ -14,6 +14,7 @@ import {
   ensureNotificationPermission,
   getNotificationPermission,
   openAutoStartSettings,
+  openFullScreenIntentSettings,
   openNotificationSettings,
   registerPushDevice,
   requestIgnoreBatteryOptimizations,
@@ -260,6 +261,15 @@ export function SettingsScreen() {
             }
             onPress={onKeepAlivePress}
           />
+          {Platform.OS === 'android' ? (
+            <Row
+              icon="call-outline"
+              color="#07C160"
+              label="来电全屏通知"
+              sub="锁屏/后台来电时直接弹出接听界面（Android 14+ 需允许全屏通知）"
+              onPress={() => void openFullScreenIntentSettings()}
+            />
+          ) : null}
           <Row icon="wallet-outline" color="#07C160" label="余额与充值" sub="余额与充值记录" onPress={() => navigation.navigate('Recharge')} />
           <Row icon="location-outline" color="#F97316" label="收货地址" sub="礼物收货地址管理" onPress={() => navigation.navigate('Addresses')} />
           <Row icon="headset-outline" color="#2782D7" label="联系客服" onPress={() => navigation.navigate('ServiceSessions')} />

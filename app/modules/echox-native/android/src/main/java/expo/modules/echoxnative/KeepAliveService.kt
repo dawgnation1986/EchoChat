@@ -17,6 +17,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -59,9 +60,12 @@ class KeepAliveService : Service() {
 
     const val CHANNEL_KEEPALIVE = "echochat-keepalive-v2"
     const val CHANNEL_MESSAGES = "echochat-messages-v2"
+    const val CHANNEL_CALLS = "echochat-calls-v1"
     const val NOTIF_KEEPALIVE = 42001
+    const val NOTIF_CALL_BASE = 43000
     const val JOB_RESTART = 5021
     const val JOB_WATCHDOG = 5022
+    private const val CALL_POLL_INTERVAL_MS = 3000L
 
     @Volatile
     var running: Boolean = false
@@ -204,6 +208,15 @@ class KeepAliveService : Service() {
     }
   }
 
+  @Volatile
+  private var callPolling: Boolean = false
+  @Volatile
+  private var lastCallId: Long = 0L
+  @Volatile
+  private var callNotifId: Int = 0
+
+  private val callPollRunnable = Runnable { pollIncomingCall() }
+
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onCreate() {
@@ -248,7 +261,13 @@ class KeepAliveService : Service() {
       reconnectAttempt = 0
       reconnectPending = false
       handler.removeCallbacksAndMessages(null)
+      callPolling = false
       connectSocket()
+    }
+    if (!callPolling) {
+      callPolling = true
+      handler.removeCallbacks(callPollRunnable)
+      handler.postDelayed(callPollRunnable, 1200)
     }
     return START_STICKY
   }
@@ -281,6 +300,7 @@ class KeepAliveService : Service() {
   override fun onDestroy() {
     running = false
     watchdogActive = false
+    callPolling = false
     shouldRun = false
     wsConnected = false
     handler.removeCallbacksAndMessages(null)
@@ -602,6 +622,137 @@ class KeepAliveService : Service() {
     // 前台：JS 的应用内顶部通知卡会处理，不重复弹系统通知
     if (isAppInForeground()) return
     postMessageNotification(scene, bestId, bestTitle, bestBody)
+  }
+
+  /* ------------------------------------------------------------------ 来电轮询与通知 */
+
+  private fun pollIncomingCall() {
+    if (!shouldRun) {
+      callPolling = false
+      return
+    }
+    if (isAppInForeground()) {
+      // 前台 JS 的 CallProvider 负责来电界面，清掉可能残留的来电通知
+      if (callNotifId != 0) {
+        clearCallNotification()
+      }
+      lastCallId = 0L
+      handler.postDelayed(callPollRunnable, 2000L)
+      return
+    }
+    executor.execute {
+      try {
+        val res = fetchJson("/api/call/incoming")
+        val call = res?.optJSONObject("data")?.optJSONObject("call")
+        if (call == null) {
+          if (callNotifId != 0) {
+            clearCallNotification()
+          }
+          lastCallId = 0L
+        } else {
+          val id = call.optLong("id", 0)
+          val status = jstr(call, "status")
+          val role = jstr(call, "role")
+          if (id > 0 && status == "ringing" && role == "callee" && id != lastCallId) {
+            lastCallId = id
+            postIncomingCallNotification(id, call.optInt("type", 1), call.optJSONObject("peer"))
+          }
+        }
+      } catch (_: Exception) {
+      }
+      if (shouldRun) {
+        handler.postDelayed(callPollRunnable, CALL_POLL_INTERVAL_MS)
+      }
+    }
+  }
+
+  private fun clearCallNotification() {
+    try {
+      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      mgr.cancel(callNotifId)
+    } catch (_: Exception) {
+    }
+    callNotifId = 0
+  }
+
+  private fun ensureCallChannel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    try {
+      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      if (mgr.getNotificationChannel(CHANNEL_CALLS) != null) return
+      val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+      val attrs = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+      val channel = NotificationChannel(CHANNEL_CALLS, "来电通知", NotificationManager.IMPORTANCE_HIGH).apply {
+        description = "语音通话、视频通话来电提醒"
+        enableVibration(true)
+        vibrationPattern = longArrayOf(0, 800, 600, 800, 600, 800)
+        enableLights(true)
+        lightColor = Color.parseColor("#07C160")
+        lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        setShowBadge(true)
+        setSound(sound, attrs)
+      }
+      mgr.createNotificationChannel(channel)
+    } catch (_: Exception) {
+    }
+  }
+
+  private fun postIncomingCallNotification(callId: Long, type: Int, peer: JSONObject?) {
+    if (!canPostNotifications()) return
+    try {
+      ensureCallChannel()
+      val isVideo = type == 2
+      val name = (peer?.let { jstr(it, "nickname") } ?: "").ifBlank {
+        peer?.let { jstr(it, "username") } ?: ""
+      }.ifBlank { "好友" }
+      val title = if (isVideo) "视频来电" else "语音来电"
+      val body = if (isVideo) "$name 邀请你进行视频通话" else "$name 邀请你进行语音通话"
+      val launch = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+      }
+      var piFlags = PendingIntent.FLAG_UPDATE_CURRENT
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        piFlags = piFlags or PendingIntent.FLAG_IMMUTABLE
+      }
+      val pi = if (launch != null) {
+        PendingIntent.getActivity(this, NOTIF_CALL_BASE + (callId % 1000).toInt(), launch, piFlags)
+      } else {
+        null
+      }
+      val builder = NotificationCompat.Builder(this, CHANNEL_CALLS)
+        .setSmallIcon(android.R.drawable.stat_notify_chat)
+        .setColor(Color.parseColor("#07C160"))
+        .setContentTitle(title)
+        .setContentText(body)
+        .setTicker(body)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        .setPriority(NotificationCompat.PRIORITY_MAX)
+        .setCategory(NotificationCompat.CATEGORY_CALL)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        .setAutoCancel(true)
+        .setOngoing(false)
+        .setShowWhen(true)
+        .setWhen(System.currentTimeMillis())
+        .setDefaults(NotificationCompat.DEFAULT_ALL)
+      if (pi != null) {
+        builder.setContentIntent(pi)
+        // 锁屏/后台来电：全屏通知直接拉起 App 来电界面（无权限时退化为普通高优先级横幅）
+        builder.setFullScreenIntent(pi, true)
+      }
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        builder.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+        builder.setVibrate(longArrayOf(0, 800, 600, 800, 600, 800))
+      }
+      val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      val notifId = NOTIF_CALL_BASE + (callId % 1000).toInt()
+      callNotifId = notifId
+      mgr.notify(notifId, builder.build())
+    } catch (e: Exception) {
+      lastError = e.message ?: "call notify failed"
+    }
   }
 
   /* ------------------------------------------------------------------ 系统通知 */

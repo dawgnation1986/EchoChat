@@ -123,6 +123,9 @@ $closeClient = static function (int $id) use (&$clients): void {
     if (!isset($clients[$id])) {
         return;
     }
+    if (($clients[$id]['mode'] ?? '') === 'ws') {
+        ws_log('ws close id=' . $id . ' uid=' . (int)($clients[$id]['uid'] ?? 0));
+    }
     $sock = $clients[$id]['sock'];
     if (is_resource($sock)) {
         @fclose($sock);
@@ -349,6 +352,7 @@ while (true) {
                 $cl['mode'] = 'ws';
                 $cl['uid'] = $uid;
                 $cl['alive'] = true;
+                ws_log('ws open id=' . $id . ' uid=' . $uid);
                 $sendToClient($id, json_encode(['type' => 'ready', 'uid' => $uid, 'ts' => time()]));
                 $left = $cl['buf'];
                 $cl['buf'] = '';
