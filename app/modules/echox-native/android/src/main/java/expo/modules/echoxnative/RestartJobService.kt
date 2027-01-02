@@ -7,7 +7,16 @@ import android.app.job.JobService
 class RestartJobService : JobService() {
   override fun onStartJob(params: JobParameters?): Boolean {
     try {
-      KeepAliveService.startFromPrefs(applicationContext)
+      if (!KeepAliveService.running) {
+        KeepAliveService.startFromPrefs(applicationContext)
+      } else {
+        KeepAliveService.nudge(applicationContext)
+      }
+    } catch (_: Exception) {
+    }
+    // 链式看门狗：约 1 分钟后再次检查，避免被划卡杀掉后只能等 15 分钟周期任务
+    try {
+      KeepAliveService.scheduleRestartJob(applicationContext, 60_000L, false)
     } catch (_: Exception) {
     }
     return false

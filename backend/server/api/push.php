@@ -175,7 +175,7 @@ function fcm_send_one(array $sa, string $accessToken, string $deviceToken, strin
         'android' => [
             'priority' => 'HIGH',
             'notification' => [
-                'channel_id' => 'echochat-messages-v2',
+                'channel_id' => 'echochat-messages-v3',
                 'sound' => 'default',
                 'color' => '#07C160',
             ],

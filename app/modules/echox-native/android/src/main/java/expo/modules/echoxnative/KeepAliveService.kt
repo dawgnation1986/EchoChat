@@ -59,7 +59,7 @@ class KeepAliveService : Service() {
     const val KEY_LAST = "last_key"
 
     const val CHANNEL_KEEPALIVE = "echochat-keepalive-v2"
-    const val CHANNEL_MESSAGES = "echochat-messages-v2"
+    const val CHANNEL_MESSAGES = "echochat-messages-v3"
     const val CHANNEL_CALLS = "echochat-calls-v1"
     const val NOTIF_KEEPALIVE = 42001
     const val NOTIF_CALL_BASE = 43000
@@ -147,6 +147,15 @@ class KeepAliveService : Service() {
       try {
         val jm = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return
         jm.cancel(JOB_WATCHDOG)
+      } catch (_: Exception) {
+      }
+    }
+
+    /** 轻推一下正在运行的服务：如果 WS 断了就立刻重连 */
+    fun nudge(ctx: Context) {
+      try {
+        val intent = Intent(ctx, KeepAliveService::class.java).apply { action = ACTION_START }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ctx.startForegroundService(intent) else ctx.startService(intent)
       } catch (_: Exception) {
       }
     }
@@ -246,6 +255,8 @@ class KeepAliveService : Service() {
     if (watchdogActive) {
       scheduleWatchdog(WATCHDOG_INTERVAL_MS)
     }
+    // 常驻兜底：无论是否触发过 onTaskRemoved，都挂一个持久化周期 Job（JobScheduler 最小 15 分钟）
+    scheduleRestartJob(this, 0L, true)
     token = prefs.getString(KEY_TOKEN, "") ?: ""
     baseUrl = prefs.getString(KEY_BASE, "") ?: ""
     uid = prefs.getInt(KEY_UID, 0)
@@ -256,7 +267,7 @@ class KeepAliveService : Service() {
     }
     shouldRun = true
     val authKey = "$baseUrl|$token"
-    if (authKey != lastAuthKey || webSocket == null) {
+    if (authKey != lastAuthKey || webSocket == null || !wsConnected) {
       lastAuthKey = authKey
       reconnectAttempt = 0
       reconnectPending = false
@@ -779,6 +790,13 @@ class KeepAliveService : Service() {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     try {
       val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      // 清理历史消息渠道，避免旧渠道（可能被系统记为低重要级/无声音）继续生效
+      for (legacy in listOf("echochat-messages", "echochat-messages-v2")) {
+        try {
+          if (mgr.getNotificationChannel(legacy) != null) mgr.deleteNotificationChannel(legacy)
+        } catch (_: Exception) {
+        }
+      }
       val existing = mgr.getNotificationChannel(CHANNEL_MESSAGES)
       if (existing != null && existing.importance >= NotificationManager.IMPORTANCE_HIGH) {
         return

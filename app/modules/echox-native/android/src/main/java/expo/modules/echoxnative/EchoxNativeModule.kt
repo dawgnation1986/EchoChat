@@ -129,6 +129,14 @@ class EchoxNativeModule : Module() {
     Name("EchoxNative")
     Events("onSshData", "onSshClose", "onLocalData", "onLocalClose")
 
+    OnCreate {
+      // App 进程一启动（即使还停在启动 logo 页/未登录完成）就把上一次登录的原生推送服务拉起来
+      try {
+        appContext.reactContext?.let { KeepAliveService.startFromPrefs(it) }
+      } catch (_: Exception) {
+      }
+    }
+
     AsyncFunction("getLocation") { timeoutMs: Int, promise: Promise ->
       val ctx = context
       val fine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED

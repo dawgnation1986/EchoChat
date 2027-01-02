@@ -8,7 +8,7 @@ import { Api, apiBase, getToken } from './api';
 import { useAuth } from './auth';
 import { startKeepAliveService, stopKeepAliveService } from './native';
 
-const CHANNEL_ID = 'echochat-messages-v2';
+const CHANNEL_ID = 'echochat-messages-v3';
 const FCM_TOKEN_KEY = 'echox:fcm_token';
 const PUSH_ENABLED_KEY = 'echox:push_enabled';
 
@@ -29,6 +29,13 @@ Notifications.setNotificationHandler({
 export async function ensureNotificationChannel(): Promise<void> {
   if (Platform.OS !== 'android') return;
   try {
+    for (const legacy of ['echochat-messages', 'echochat-messages-v2']) {
+      try {
+        await Notifications.deleteNotificationChannelAsync(legacy);
+      } catch {
+        // 忽略
+      }
+    }
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: '新消息通知',
       description: '收到私信、群聊消息时提醒',

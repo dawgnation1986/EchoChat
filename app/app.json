@@ -81,7 +81,7 @@
         "expo-notifications",
         {
           "color": "#07C160",
-          "defaultChannel": "echochat-messages-v2"
+          "defaultChannel": "echochat-messages-v3"
         }
       ],
       [
