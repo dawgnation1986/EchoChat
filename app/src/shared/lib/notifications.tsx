@@ -6,7 +6,7 @@ import { Linking, PermissionsAndroid, Platform } from 'react-native';
 
 import { Api, apiBase, getToken } from './api';
 import { useAuth } from './auth';
-import { startKeepAliveService, stopKeepAliveService } from './native';
+import { getGetuiCid, startKeepAliveService, stopKeepAliveService } from './native';
 
 const CHANNEL_ID = 'echochat-messages-v3';
 const FCM_TOKEN_KEY = 'echox:fcm_token';
@@ -315,6 +315,42 @@ export function NotificationWatcher() {
       stopKeepAliveService();
     }
     return undefined;
+  }, [user?.id]);
+
+  // 个推 CID 上报：登录后轮询原生拿 CID，拿到后注册到后端（离线推送走个推）
+  useEffect(() => {
+    if (!user || Platform.OS !== 'android') return undefined;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let lastCid = '';
+    let attempts = 0;
+    const tick = async () => {
+      if (!alive) return;
+      let cid = '';
+      try {
+        cid = getGetuiCid();
+      } catch {
+        cid = '';
+      }
+      if (cid && cid !== lastCid) {
+        try {
+          await Api.registerPushToken({ token: cid, platform: 'android', device: 'android', provider: 'getui' });
+          lastCid = cid;
+          await AsyncStorage.setItem('echox:getui_cid', cid).catch(() => undefined);
+        } catch {
+          // 网络异常，稍后重试
+        }
+      }
+      attempts += 1;
+      if (!alive) return;
+      const delay = lastCid ? 30000 : attempts < 20 ? 1500 : 10000;
+      timer = setTimeout(tick, delay);
+    };
+    tick();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
   }, [user?.id]);
 
   // 申请权限 / 建渠道 / 备用 FCM token

@@ -407,6 +407,33 @@ while (true) {
             $respondHttp($id, 200, ['ok' => true, 'clients' => $wsCount]);
             continue;
         }
+        if ($method === 'GET' && $pathOnly === '/online') {
+            $secret = ws_secret_read($secretFile);
+            $given = '';
+            if (preg_match('/^x-echox-ws-secret:\s*(.+)$/mi', $headersRaw, $m)) {
+                $given = trim($m[1]);
+            }
+            if ($secret === '' || $given === '' || !hash_equals($secret, $given)) {
+                $respondHttp($id, 403, ['ok' => false, 'error' => 'forbidden']);
+                continue;
+            }
+            $uid = 0;
+            $qPos = strpos($path, '?');
+            if ($qPos !== false) {
+                parse_str(substr($path, $qPos + 1), $q);
+                $uid = (int)($q['uid'] ?? 0);
+            }
+            $cnt = 0;
+            if ($uid > 0) {
+                foreach ($clients as $c2) {
+                    if (($c2['mode'] ?? '') === 'ws' && (int)($c2['uid'] ?? 0) === $uid) {
+                        $cnt++;
+                    }
+                }
+            }
+            $respondHttp($id, 200, ['ok' => true, 'online' => $cnt > 0, 'count' => $cnt]);
+            continue;
+        }
         $respondHttp($id, 404, ['ok' => false, 'error' => 'not found']);
     }
 

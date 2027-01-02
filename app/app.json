@@ -118,7 +118,8 @@
         }
       ],
       "expo-asset",
-      "./plugins/with-packaging-fix"
+      "./plugins/with-packaging-fix",
+      "./plugins/with-getui"
     ],
     "extra": {
       "apiPort": 8090,

@@ -6,6 +6,12 @@ plugins {
 group = 'expo.modules.echoxnative'
 version = '0.1.0'
 
+repositories {
+  maven { url "https://mvn.getui.com/nexus/content/repositories/releases/" }
+  mavenCentral()
+  google()
+}
+
 android {
   namespace "expo.modules.echoxnative"
   defaultConfig {
@@ -27,4 +33,6 @@ android {
 dependencies {
   implementation "com.github.mwiede:jsch:0.2.17"
   implementation "com.squareup.okhttp3:okhttp:4.12.0"
+  implementation "com.getui:gtsdk:3.3.18.0"
+  implementation "com.getui:gtc:3.3.5.0"
 }

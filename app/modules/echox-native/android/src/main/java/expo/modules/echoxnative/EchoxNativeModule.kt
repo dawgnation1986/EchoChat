@@ -132,7 +132,10 @@ class EchoxNativeModule : Module() {
     OnCreate {
       // App 进程一启动（即使还停在启动 logo 页/未登录完成）就把上一次登录的原生推送服务拉起来
       try {
-        appContext.reactContext?.let { KeepAliveService.startFromPrefs(it) }
+        appContext.reactContext?.let { ctx ->
+          KeepAliveService.startFromPrefs(ctx)
+          GetuiBridge.init(ctx)
+        }
       } catch (_: Exception) {
       }
     }
@@ -945,6 +948,14 @@ class EchoxNativeModule : Module() {
     }
 
     Function("isPushServiceRunning") { KeepAliveService.running }
+
+    Function("getGetuiCid") {
+      try {
+        GetuiBridge.getCid(context)
+      } catch (_: Exception) {
+        ""
+      }
+    }
 
     Function("isIgnoringBatteryOptimizations") {
       try {

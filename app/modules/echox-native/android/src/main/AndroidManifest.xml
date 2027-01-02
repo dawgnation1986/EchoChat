@@ -9,6 +9,9 @@
   <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
   <queries>
     <package android:name="com.termux" />
+    <intent>
+      <action android:name="com.getui.sdk.action" />
+    </intent>
   </queries>
   <application>
     <service
@@ -33,6 +36,14 @@
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
       </intent-filter>
     </receiver>
+    <service
+      android:name="expo.modules.echoxnative.EchoPushService"
+      android:exported="false"
+      android:label="PushService"
+      android:process=":pushservice" />
+    <service
+      android:name="expo.modules.echoxnative.EchoIntentService"
+      android:exported="false" />
     <provider
       android:name="androidx.core.content.FileProvider"
       android:authorities="${applicationId}.echox.fileprovider"
