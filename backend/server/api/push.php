@@ -650,9 +650,8 @@ function push_send_to_user(int $userId, string $title, string $body, array $data
         if ($userId <= 0) {
             return;
         }
-        if (ws_user_online($userId)) {
-            return;
-        }
+        // 个推作为统一推送通道（自有通道 + 后续厂商通道），不再按 WS 在线状态跳过，
+        // 避免 WS 连着但本地通知没弹时消息被吞掉；本地实时通知已停用避免重复。
         if (getui_enabled() && getui_send_to_user($userId, $title, $body, $data)) {
             return;
         }

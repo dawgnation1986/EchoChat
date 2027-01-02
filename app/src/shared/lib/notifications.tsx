@@ -4,9 +4,9 @@ import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import { Linking, PermissionsAndroid, Platform } from 'react-native';
 
-import { Api, apiBase, getToken } from './api';
+import { Api, getToken } from './api';
 import { useAuth } from './auth';
-import { getGetuiCid, startKeepAliveService, stopKeepAliveService } from './native';
+import { getGetuiCid, stopKeepAliveService } from './native';
 
 const CHANNEL_ID = 'echochat-messages-v3';
 const FCM_TOKEN_KEY = 'echox:fcm_token';
@@ -305,15 +305,10 @@ export async function pushLocalNotice(title: string, body: string, data?: Record
 export function NotificationWatcher() {
   const { user } = useAuth();
 
-  // 登录后启动原生保活推送服务；退出登录停止并清理会话
+  // 已切换为个推推送：停用旧的原生 WS 前台保活服务（避免本地通知和个推重复，也省一条常驻通知）
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
-    const token = getToken();
-    if (user && token) {
-      startKeepAliveService(token, apiBase(), user.id);
-    } else if (!user) {
-      stopKeepAliveService();
-    }
+    stopKeepAliveService();
     return undefined;
   }, [user?.id]);
 
@@ -359,13 +354,7 @@ export function NotificationWatcher() {
     let alive = true;
     ensureNotificationChannel().catch(() => undefined);
     (async () => {
-      const granted = await ensureNotificationPermission().catch(() => false);
-      if (!alive || !granted) return;
-      const token = getToken();
-      if (Platform.OS === 'android' && token) {
-        startKeepAliveService(token, apiBase(), user.id);
-      }
-      registerPushDevice().catch(() => undefined);
+      await ensureNotificationPermission().catch(() => false);
     })();
     return () => {
       alive = false;

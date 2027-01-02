@@ -109,18 +109,7 @@ class KeepAliveService : Service() {
     }
 
     fun startFromPrefs(ctx: Context) {
-      try {
-        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val token = p.getString(KEY_TOKEN, "") ?: ""
-        if (token.isEmpty()) return
-        val intent = Intent(ctx, KeepAliveService::class.java).apply { action = ACTION_START }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          ctx.startForegroundService(intent)
-        } else {
-          ctx.startService(intent)
-        }
-      } catch (_: Exception) {
-      }
+      // 已切换为个推推送，旧的原生 WS 保活服务不再自动拉起
     }
 
     /** 用 JobScheduler 立即安排一次重启尝试（国产 ROM 划掉任务会清 Alarm，但 JobScheduler 往往还保留） */
@@ -267,7 +256,7 @@ class KeepAliveService : Service() {
     }
     shouldRun = true
     val authKey = "$baseUrl|$token"
-    if (authKey != lastAuthKey || webSocket == null || !wsConnected) {
+    if (authKey != lastAuthKey || webSocket == null) {
       lastAuthKey = authKey
       reconnectAttempt = 0
       reconnectPending = false
@@ -414,6 +403,12 @@ class KeepAliveService : Service() {
     val gen = ++socketGeneration
     try {
       val request = Request.Builder().url(buildWsUrl()).build()
+      val oldSocket = webSocket
+      webSocket = null
+      try {
+        oldSocket?.cancel()
+      } catch (_: Exception) {
+      }
       val listener = object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
           if (gen != socketGeneration) return

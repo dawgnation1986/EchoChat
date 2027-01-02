@@ -130,12 +130,9 @@ class EchoxNativeModule : Module() {
     Events("onSshData", "onSshClose", "onLocalData", "onLocalClose")
 
     OnCreate {
-      // App 进程一启动（即使还停在启动 logo 页/未登录完成）就把上一次登录的原生推送服务拉起来
+      // App 进程一启动就初始化个推 SDK（推送唤醒进程时也能尽早初始化）
       try {
-        appContext.reactContext?.let { ctx ->
-          KeepAliveService.startFromPrefs(ctx)
-          GetuiBridge.init(ctx)
-        }
+        appContext.reactContext?.let { ctx -> GetuiBridge.init(ctx) }
       } catch (_: Exception) {
       }
     }
